@@ -27,6 +27,7 @@
     "simple-peer": "^9.11.1",
     "socket.io-client": "^4.8.0",
     "sortablejs": "^1.15.6",
+    "three": "^0.186.1",
     "vue": "^3.2.13",
     "vue-router": "^4.0.3",
     "vue-tree-view": "^1.5.0",
@@ -38,6 +39,7 @@
     "vuex": "^4.0.0"
   },
   "devDependencies": {
+    "@babel/plugin-transform-class-static-block": "7.24.7",
     "@fortawesome/fontawesome-free": "^6.5.2",
     "@mdi/font": "^7.4.47",
     "@vue/cli-plugin-babel": "~5.0.0",

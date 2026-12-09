@@ -940,6 +940,7 @@ def to_int(v, default=0):
         return default
 
 
+"""
 def mark_assemble_finished(row, qty=None):
     done_qty = to_int(qty)
 
@@ -962,7 +963,38 @@ def mark_assemble_finished(row, qty=None):
     row.input_abnormal_disable = True
 
     return done_qty
+"""
+# 20261117版
+def mark_assemble_finished(row, qty=None, preserve_totals=False):
+    done_qty = to_int(qty)
 
+    if done_qty <= 0:
+        done_qty = to_int(row.completed_qty)
+
+    if done_qty <= 0:
+        done_qty = to_int(
+            row.must_receive_end_qty or row.ask_qty
+        )
+
+    row.process_step_code = 0
+    row.completed_qty = done_qty
+
+    # B110 的累計量由 updateTable 負責
+    if not preserve_totals:
+        row.total_completed_qty = done_qty
+        row.allOk_qty = done_qty
+
+    if not row.currentEndTime:
+        row.currentEndTime = datetime.now().strftime(
+            "%Y-%m-%d %H:%M:%S"
+        )
+
+    row.input_disable = True
+    row.input_end_disable = True
+    row.input_abnormal_disable = True
+
+    return done_qty
+#
 
 def count_running_process(session, assemble_ids, process_type):
     if not assemble_ids:
@@ -3572,65 +3604,75 @@ def sync_b110_remaining_qty(
     release_batch_no,
     remain_qty,
     now_str=None,
+    source_assemble_id=None,
 ):
+    """同步尚未開始的同批 B110 後續工序；保留所有歷史報工。
 
-    #同步同一 material、同一 release_batch_no 內，
-    #所有正常 B110 工序的剩餘應完成數量。
-    #
-    #例如：
-    #    b1 / b2 / b3 原本都是 72
-    #    b1 異常 10
-    #    同批正常 b1 / b2 / b3 都更新為 62
-    #
-    #不更新：
-    #    - 異常返工列
-    #    - 其他批次
-    #    - 已送 Warehouse 的列
-
+    來源工序由呼叫端更新。遇到其他進行中或部分完成的工序時，
+    拒絕同步並讓呼叫端 rollback，避免靜默產生數量不一致。
+    """
     material_id = int(material_id)
     release_batch_no = int(release_batch_no or 0)
-    remain_qty = max(int(remain_qty or 0), 0)
+    remain_qty = int(remain_qty)
+    if remain_qty < 0:
+        raise ValueError("B110 剩餘數量不可小於 0")
+    if source_assemble_id is None:
+        raise ValueError("必須提供 source_assemble_id，避免同步覆寫來源工序")
+    source_assemble_id = int(source_assemble_id)
 
     rows = (
         s.query(Assemble)
         .filter(Assemble.material_id == material_id)
         .filter(Assemble.work_num == 'B110')
-        .filter(
-            func.coalesce(
-                Assemble.release_batch_no,
-                0
-            ) == release_batch_no
-        )
-        .filter(
-            or_(
-                Assemble.reason.is_(None),
-                Assemble.reason == '',
-                Assemble.reason.notin_([
-                    '異常返工',
-                    'B110_DONE_COPY',
-                ]),
-            )
-        )
-        .filter(
-            or_(
-                Assemble.isWarehouseStationShow.is_(False),
-                Assemble.isWarehouseStationShow.is_(None),
-            )
-        )
+        .filter(func.coalesce(Assemble.release_batch_no, 0) == release_batch_no)
+        .filter(Assemble.reason == 'B109_RELEASE_BATCH')
+        .order_by(Assemble.id.asc())
         .with_for_update()
         .all()
     )
-
+    # 先檢查整批，再執行更新；任何不安全狀態均拒絕此次異常操作。
+    to_update = []
     for row in rows:
+        if int(row.id) == source_assemble_id:
+            continue
+        stock_in = (
+            s.query(Process.id)
+            .filter(Process.assemble_id == row.id, Process.process_type == 31)
+            .first()
+        )
+        completed = (
+            s.query(Process.id)
+            .filter(Process.assemble_id == row.id, Process.process_type == 22,
+                    Process.end_time.isnot(None))
+            .first()
+        )
+        if (stock_in or completed or int(row.whichStation or 0) == 3
+                or bool(row.isWarehouseStationShow)):
+            continue  # 已完成/入庫：絕對不改歷史數量
+
+        any_process = (
+            s.query(Process.id)
+            .filter(Process.assemble_id == row.id, Process.process_type == 22)
+            .first()
+        )
+        if (any_process or int(row.total_completed_qty or 0) != 0
+                or int(row.completed_qty or 0) != 0
+                or int(row.allOk_qty or 0) != 0):
+            raise ValueError(
+                f"B110 工序 assemble_id={row.id} 已開始或有報工，"
+                "不可自動同步異常剩餘量，請人工檢查"
+            )
+        to_update.append(row)
+
+    for row in to_update:
         row.must_receive_qty = remain_qty
         row.ask_qty = remain_qty
-        row.total_ask_qty = remain_qty
         row.must_receive_end_qty = remain_qty
-
+        # 尚未開始、沒有歷史報工的後續工序，才可調整批次要求上限。
+        row.total_ask_qty = remain_qty
         if now_str:
             row.update_time = now_str
-
-    return rows
+    return to_update
 
 
 # 20260806版 add

@@ -46,6 +46,10 @@ import NotFound from '../views/NotFound.vue';   // 404 Not Found 頁面
 
 import UploadXlsFile from '../views/UploadXlsFile.vue';   // 404 Not Found 頁面
 
+import AgentChat from '../views/AgentChat.vue';   // 20260923
+import AgvViewer from '../components/BlendWorkspace.vue';  // 20261022
+
+
 // 要上鎖的路由（不允許同時多分頁開）
 const LOCKED_ROUTE_NAMES = new Set(['G01']);
 
@@ -83,6 +87,16 @@ const routes = [
   { path: '/j4', name: 'J4', component: J4 },
 
   { path: '/upload', name: 'Upload', component: UploadXlsFile },
+
+  { path: '/agent', name: 'AgentChat', component: AgentChat },    // 20260923
+
+  { path: '/blend', name: 'AgvViewer', component: AgvViewer },  // 20261022
+
+  { path: '/agv-cargo-demo', name: 'AgvCargoVisualDemo', component: () => import('../components/AgvCargoVisualDemo.vue') },
+
+  { path: '/blendg4', name: 'BlendG4StaticGeometry', component: () => import('../components/blendG4P/G4PStaticGeometryViewer.vue'), meta: { hideNavAndFooter: true } },
+
+  { path: '/forklift-demo', name: 'ForkliftVisualDemo', component: () => import('../components/ForkliftVisualDemo.vue'), meta: { hideNavAndFooter: true } },
 
   { path: '/:pathMatch(.*)*', name: 'NotFound', component: NotFound, meta: { hideNavAndFooter: true } }, // 404 Not Found 路由
 ];

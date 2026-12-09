@@ -185,13 +185,20 @@ watch(() => props.displayMs, (v) => {
   }
 })
 
-/* 20260729版, delete
+// 後端還原可能晚於 TimerDisplay 掛載；僅在暫停時同步父層時間。
+// 執行中的計時由元件自身 tick 負責，避免 props 更新造成跳秒。
 watch(() => props.initialMs, (ms) => {
-  if (props.displayMs === null && typeof ms === 'number') {
-    elapsedMs.value = ms
+  const nextMs = Number(ms)
+  if (
+    props.displayMs === null &&
+    props.isPaused &&
+    Number.isFinite(nextMs) &&
+    nextMs >= 0 &&
+    nextMs !== elapsedMs.value
+  ) {
+    elapsedMs.value = nextMs
   }
 })
-*/
 
 /* ----- 掛載/卸載行為 ----- */
 /*

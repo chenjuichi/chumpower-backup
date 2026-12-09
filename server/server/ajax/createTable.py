@@ -1632,6 +1632,7 @@ def create_process():
             # ----------------------------------------------------
             # 1. 已完成入庫，不再建立等待 AGV
             # ----------------------------------------------------
+            '''
             has_stockin = (
                 s.query(Process.id)
                 .filter(
@@ -1643,6 +1644,61 @@ def create_process():
                 )
                 .first()
             )
+            '''
+            # 20261119版
+            # ----------------------------------------------------
+            # BUG-02-FIX2
+            # type=29 必須提供本次搬運的代表 assemble_id。
+            # ----------------------------------------------------
+            if assemble_id_int <= 0:
+                s.rollback()
+
+                return jsonify({
+                    "status": False,
+                    "created": False,
+                    "message":
+                        "process_type=29 必須提供 assemble_id"
+                }), 400
+
+            # 確認 assemble 確實屬於該 material。
+            assemble_exists = (
+                s.query(Assemble.id)
+                .filter(
+                    Assemble.id == assemble_id_int,
+                    Assemble.material_id == material_id_int
+                )
+                .first()
+            )
+
+            if assemble_exists is None:
+                s.rollback()
+
+                return jsonify({
+                    "status": False,
+                    "created": False,
+                    "message":
+                        "assemble_id 與 material_id 不相符"
+                }), 400
+
+            # ----------------------------------------------------
+            # 只檢查本次代表 assemble 是否已經入庫。
+            # 不可被同 material 的其他批次阻擋。
+            # ----------------------------------------------------
+            has_stockin = (
+                s.query(Process.id)
+                .filter(
+                    Process.material_id
+                    == material_id_int,
+
+                    Process.assemble_id
+                    == assemble_id_int,
+
+                    Process.process_type
+                    == 31
+                )
+                .first()
+            )
+            #
 
             if has_stockin:
 
@@ -1668,6 +1724,7 @@ def create_process():
             # 2. 同一 material 已存在 type=29
             #    → 不再建立第二筆
             # ----------------------------------------------------
+            '''
             existed_type29 = (
                 s.query(Process)
                 .filter(
@@ -1683,6 +1740,32 @@ def create_process():
                 )
                 .first()
             )
+            '''
+            # 20261119版
+            # ----------------------------------------------------
+            # BUG-02-FIX2
+            # 同 material、同代表 assemble 的 type=29
+            # 才視為同一次搬運的重複請求。
+            # ----------------------------------------------------
+            existed_type29 = (
+                s.query(Process)
+                .filter(
+                    Process.material_id
+                    == material_id_int,
+
+                    Process.assemble_id
+                    == assemble_id_int,
+
+                    Process.process_type
+                    == 29
+                )
+                .order_by(
+                    Process.create_at.asc(),
+                    Process.id.asc()
+                )
+                .first()
+            )
+            #
 
             if existed_type29 is not None:
 
@@ -1821,6 +1904,7 @@ def create_process():
                         "process_type=3 必須提供 assemble_id"
                 }), 400
 
+            '''
             # 已經入庫，不再建立 AGV 搬運
             has_stockin = (
                 s.query(Process.id)
@@ -1830,6 +1914,22 @@ def create_process():
                 )
                 .first()
             )
+            '''
+            #
+            # 20261119版, BUG-02-FIX1
+            # 只檢查本次 assemble 是否已經入庫，
+            # 不可因同 material 的其他批次已入庫，
+            # 而阻擋本次 AGV 搬運紀錄。
+            has_stockin = (
+                s.query(Process.id)
+                .filter(
+                    Process.material_id == material_id_int,
+                    Process.assemble_id == assemble_id_int,
+                    Process.process_type == 31
+                )
+                .first()
+            )
+            #
 
             if has_stockin:
                 s.commit()
@@ -1844,6 +1944,7 @@ def create_process():
                         "此工單已完成入庫，不再建立 process_type=3"
                 }), 200
 
+            '''
             # 同 material 已有 type=3，不重複建立
             existed_type3 = (s.query(Process)
                 .filter(
@@ -1853,6 +1954,21 @@ def create_process():
                 .order_by(Process.id.asc())
                 .first()
             )
+            '''
+            #
+            # 20261119版, BUG-02-FIX1
+            # 同 material、同 assemble 已有 type=3，
+            # 才視為同一筆搬運紀錄，不重複建立。
+            existed_type3 = (s.query(Process)
+                .filter(
+                    Process.material_id == material_id_int,
+                    Process.assemble_id == assemble_id_int,
+                    Process.process_type == 3
+                )
+                .order_by(Process.id.asc())
+                .first()
+            )
+            #
 
             if existed_type3:
                 s.commit()
@@ -2205,6 +2321,8 @@ def create_process():
         )
         '''
         #
+
+        '''
         new_process = Process(
             material_id=material_id_int,
             #assemble_id=assemble_id_int,
@@ -2221,6 +2339,26 @@ def create_process():
                 )
                 else assemble_id_int
             ),
+        '''
+        # 20261119版, modify
+        new_process = Process(
+            material_id=material_id_int,
+
+            # 20261119版, BUG-02-FIX2-A
+            # type=29 必須保留本次搬運的代表 assemble_id，
+            # 才能正確區分不同搬運批次及防止重複新增。
+            assemble_id=(
+                0
+                if process_type_int in (
+                    1,   # 備料
+                    2,   # AGV 備料 -> 組裝
+                    5,   # 堆高機 備料 -> 組裝
+                    19,  # 等待 AGV 備料區
+                    31,  # 入庫
+                )
+                else assemble_id_int
+            ),
+        #
             #
             has_started=(
                 False
@@ -2455,390 +2593,17 @@ def copy_assemble():
   })
 
 
-"""
-# 20260731版
-@createTable.route("/copyAssembleForDifference", methods=['POST'])
-def copy_assemble_for_difference():
-  print("copyAssembleForDifference....")
-
-  data = request.get_json() or {}
-
-  copy_id = data.get('copy_id')
-  abnormal_qty = data.get('must_receive_qty')
-  pre_must_qty = data.get('pre_must_receive_qty')
-
-  # 按下異常鍵的員工工號
-  current_user_id = str(data.get('user_id') or '').strip()
-
-  s = Session()
-
-  try:
-    copy_id = int(copy_id)
-    abnormal_qty = int(abnormal_qty or 0)
-    pre_must_qty = int(pre_must_qty or 0)
-
-    #
-    if not current_user_id:
-      return jsonify({
-        'status': False,
-        'message': '缺少按異常鍵的員工工號 user_id',
-        'assemble_data': []
-      }), 400
-    #
-
-    if abnormal_qty <= 0:
-      return jsonify({
-        'status': False,
-        'message': '異常數量必須大於 0',
-        'assemble_data': []
-      }), 400
-
-    source = (
-      s.query(Assemble)
-       .filter(Assemble.id == copy_id)
-       .with_for_update()
-       .first()
-    )
-
-    if not source:
-      return jsonify({
-        'status': False,
-        'message': f'找不到來源 assemble_id={copy_id}',
-        'assemble_data': []
-      }), 404
-
-    #
-    current_user = (
-      s.query(User)
-      .filter(User.emp_id == current_user_id)
-      .first()
-    )
-
-    if not current_user:
-      return jsonify({
-        'status': False,
-        'message': f'找不到員工工號 {current_user_id}',
-        'assemble_data': []
-      }), 400
-    #
-
-    now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-
-    #
-    source.abnormal_qty = abnormal_qty
-    source.input_abnormal_disable = True
-    source.alarm_enable = False
-    source.alarm_message = data.get('alarm_message') or source.alarm_message or ''
-
-    # 記錄實際按下異常鍵的點檢人員
-    source.user_id = current_user_id
-
-    source.update_time = now_str
-
-    print(
-      "copyAssembleForDifference:",
-      "source_id=", source.id,
-      "user_id=", source.user_id,
-      "user_name=", current_user.emp_name,
-      "abnormal_qty=", abnormal_qty
-    )
-
-    rework_alarm_message = (
-        data.get('alarm_message')
-        or source.alarm_message
-        or source.Incoming1_Abnormal
-        or source.confirm_comment
-        or ''
-    )
-
-    # B109 異常時，Error.vue 目前看這個欄位
-    if source.work_num == 'B109':
-      source.isAssembleFirstAlarm = False
-      source.isAssembleFirstAlarm_qty = abnormal_qty
-
-    '''
-    if pre_must_qty > 0:
-      source.must_receive_end_qty = pre_must_qty
-    '''
-    #
-    # ✅ 原工序扣掉異常數量
-    #if pre_must_qty > 0:
-    #  remain_qty = pre_must_qty
-    #else:
-    #  remain_qty = max(0, int(source.must_receive_qty or 0) - abnormal_qty)
-    #
-    # 原工序剩餘數量
-    if pre_must_qty >= 0:
-        remain_qty = pre_must_qty
-    else:
-        remain_qty = max(
-            0,
-            int(source.must_receive_qty or 0) - abnormal_qty
-        )
-
-    #source.must_receive_qty = remain_qty
-    #source.ask_qty = remain_qty
-    #source.total_ask_qty = remain_qty
-    #source.must_receive_end_qty = remain_qty
-
-    material_id = source.material_id
-
-    #
-    sync_b110_remaining_qty(
-        s=s,
-        material_id=material_id,
-        remain_qty=remain_qty,
-        now_str=now_str,
-    )
-    #
-
-    schedule_id = int(source.schedule_id or 0)
-
-    material = s.query(Material).filter(Material.id == material_id).first()
-
-    # ✅ 若來源沒有 schedule_id，從同 material 找一個可用 schedule_id
-    if schedule_id <= 0:
-      schedule_id = (
-        s.query(Assemble.schedule_id)
-         .filter(Assemble.material_id == material_id)
-         .filter(Assemble.schedule_id.isnot(None))
-         .filter(Assemble.schedule_id > 0)
-         .order_by(Assemble.id.desc())
-         .scalar()
-      ) or 0
-
-    existed = (
-      s.query(Assemble)
-       .filter(Assemble.material_id == material_id)
-       .filter(Assemble.is_copied_from_id == source.id)
-       .filter(Assemble.must_receive_qty == abnormal_qty)
-       .filter(Assemble.work_num.in_(['B109', 'B110']))
-       .order_by(Assemble.id.asc())
-       .all()
-    )
-
-    if existed:
-      s.commit()
-      return jsonify({
-        'status': True,
-        'message': '返工列已存在，不重複建立',
-        'assemble_data': [r.id for r in existed]
-      })
-
-    #def make_rework_row(work_num, step_code, show_code, show_in_begin):
-    #def make_rework_row(work_num, step_code, show_code, show_in_begin=True, target_schedule_id=None):
-    def make_rework_row(work_num, step_code, show_code, show_in_begin=True, target_schedule_id=None, parent_id=None):
-        new_row = Assemble(
-            material_id=source.material_id,
-            material_num=source.material_num,
-            material_comment=source.material_comment,
-            seq_num=source.seq_num,
-
-            work_num=work_num,
-            process_step_code=step_code,
-            Incoming1_Abnormal=rework_alarm_message,
-            #schedule_id=schedule_id,
-            schedule_id=target_schedule_id if target_schedule_id is not None else schedule_id,
-
-            must_receive_qty=abnormal_qty,
-            must_receive_end_qty=abnormal_qty,
-            ask_qty=abnormal_qty,
-            total_ask_qty=abnormal_qty,
-            total_ask_qty_end=0,
-
-            abnormal_qty=0,
-            completed_qty=0,
-            total_completed_qty=0,
-            allOk_qty=0,
-
-            user_id='',
-            writer_id=None,
-            write_date=None,
-
-            good_qty=0,
-            total_good_qty=0,
-            non_good_qty=0,
-            meinh_qty=0,
-
-            #reason='',
-            reason='異常返工',
-            #confirm_comment='',
-            confirm_comment=rework_alarm_message,
-            is_assemble_ok=False,
-
-            currentStartTime=None,
-            currentEndTime=None,
-
-            input_disable=False,
-            input_end_disable=False,
-            input_allOk_disable=False,
-            input_abnormal_disable=False,
-
-            isAssembleStationShow=show_in_begin,
-            isWarehouseStationShow=False,
-
-            # ✅ 返工列不是 Error.vue 異常來源
-            alarm_enable=True,
-            #alarm_message='',
-            alarm_message=rework_alarm_message,
-            isAssembleFirstAlarm=False,
-            isAssembleFirstAlarm_message='',
-            isAssembleFirstAlarm_qty=0,
-
-            whichStation=1,
-            show1_ok=1,
-            show2_ok=show_code,
-            show3_ok=show_code,
-
-            update_time=now_str,
-            create_at=now_str,
-            #is_copied_from_id=source.id,
-            is_copied_from_id=parent_id if parent_id is not None else source.id,
-        )
-
-        s.add(new_row)
-        s.flush()
-        return new_row
-
-    new_rows = []
-
-    raw_steps = material.process_steps if material else None
-    try:
-        if isinstance(raw_steps, str):
-            process_steps = json.loads(raw_steps or "{}")
-        elif isinstance(raw_steps, dict):
-            process_steps = raw_steps
-        else:
-            process_steps = default_process_steps()
-    except Exception:
-        process_steps = default_process_steps()
-
-    assemble_checked_ids = [
-        int(x.get("id"))
-        for x in (process_steps.get("assemble") or [])
-        if x.get("checked") and x.get("id") is not None
-    ]
-
-    check_checked_ids = [
-        int(x.get("id"))
-        for x in (process_steps.get("check") or [])
-        if x.get("checked") and x.get("id") is not None
-    ]
-
-    has_assemble_selected = len(assemble_checked_ids) > 0
-
-    if source.work_num == 'B109':
-        # 組裝異常：只產生新的 B109 返工列
-        new_rows.append(make_rework_row(
-          work_num='B109',
-          step_code=3,
-          show_code=3,
-          show_in_begin=True
-        ))
-
-    elif source.work_num == 'B110':
-        if has_assemble_selected:
-            # 有組裝 + 檢驗：
-            # 檢驗異常 → 回組裝製程第 1 個組裝工序
-            first_assemble_schedule_id = min(assemble_checked_ids)
-
-            '''
-            new_rows.append(make_rework_row(
-                work_num='B109',
-                step_code=3,
-                show_code=3,
-                show_in_begin=True,
-                target_schedule_id=first_assemble_schedule_id
-            ))
-
-            # 後續檢驗先隱藏，等組裝返工完成後再釋放
-            new_rows.append(make_rework_row(
-                work_num='B110',
-                step_code=2,
-                show_code=5,
-                show_in_begin=False
-            ))
-            '''
-            #
-            new_b109 = make_rework_row(
-                work_num='B109',
-                step_code=3,
-                show_code=3,
-                show_in_begin=True,
-                target_schedule_id=first_assemble_schedule_id,
-                parent_id=source.id
-            )
-            new_rows.append(new_b109)
-
-            new_b110 = make_rework_row(
-                work_num='B110',
-                step_code=2,
-                show_code=5,
-                show_in_begin=False,
-                target_schedule_id=schedule_id,
-                parent_id=new_b109.id
-            )
-            new_rows.append(new_b110)
-            #
-
-        else:
-            # 只有檢驗：
-            # 檢驗異常 → 回原檢驗工序
-            new_rows.append(make_rework_row(
-                work_num='B110',
-                step_code=2,
-                show_code=5,
-                show_in_begin=True,
-                target_schedule_id=schedule_id
-            ))
-
-    else:
-        return jsonify({
-          'status': False,
-          'message': f'目前只支援 B109/B110 異常返工，來源 work_num={source.work_num}',
-          'assemble_data': []
-        }), 400
-
-    if material:
-        material.process_step_enable = True
-        material.hasStarted = False
-        material.startStatus = False
-        material.isOpen = False
-        material.isOpenEmpId = ''
-
-    s.commit()
-
-    return jsonify({
-      'status': True,
-      'message': '異常返工流程已建立',
-      'assemble_data': [r.id for r in new_rows],
-    })
-
-  except Exception as e:
-    s.rollback()
-    print("copyAssembleForDifference ERROR:", repr(e))
-    return jsonify({
-      'status': False,
-      'message': str(e),
-      'assemble_data': []
-    }), 500
-
-  finally:
-    s.close()
-"""
-
-
-'''
-重點修正：
-
-先取得 material_id / schedule_id / release_batch_no，再呼叫 helper。
-只有 B110 發生異常時，同步同批正常 b1/b2/b3。
-B109 發生異常時，只修改目前來源 B109，不會誤改 B110。
-使用 release_batch_no，不使用 schedule_id 同步。
-正確處理 pre_must_receive_qty=0。
-保留點檢人員 source.user_id。
-保留你目前的 B109/B110 異常返工父子關係。原始版本可對照你上傳檔案。
-'''
+# 重點修正：
+#
+# 先取得 material_id / schedule_id / release_batch_no，再呼叫 helper。
+# 只有 B110 發生異常時，同步同批正常 b1/b2/b3。
+# B109 發生異常時，只修改目前來源 B109，不會誤改 B110。
+# 使用 release_batch_no，不使用 schedule_id 同步。
+# 正確處理 pre_must_receive_qty=0。
+# 保留點檢人員 source.user_id。
+# 保留你目前的 B109/B110 異常返工父子關係。原始版本可對照你上傳檔案。
+#
+# 20261118版
 # 20260731版, past
 # 20260731版
 @createTable.route("/copyAssembleForDifference", methods=['POST'])
@@ -2984,6 +2749,56 @@ def copy_assemble_for_difference():
                 'assemble_data': []
             }), 404
 
+        if (source_work_num == 'B110'
+                and str(source.reason or '').strip() != 'B109_RELEASE_BATCH'):
+            return jsonify({
+                'status': False,
+                'message': '僅允許對正常 B110 批次建立此類異常返工',
+                'assemble_data': []
+            }), 400
+
+        # 先檢查同來源既有返工，避免重送時再次扣減數量。
+        existed = (
+            s.query(Assemble)
+            .filter(
+                Assemble.material_id == material_id
+            )
+            .filter(
+                Assemble.is_copied_from_id
+                == source.id
+            )
+            .filter(
+                Assemble.must_receive_qty
+                == abnormal_qty
+            )
+            .filter(
+                Assemble.work_num.in_([
+                    'B109',
+                    'B110'
+                ])
+            )
+            .filter(
+                Assemble.reason == '異常返工'
+            )
+            .order_by(
+                Assemble.id.asc()
+            )
+            .all()
+        )
+
+        if existed:
+            s.commit()
+
+            return jsonify({
+                'status': True,
+                'message': '返工列已存在，不重複建立',
+                'assemble_data': [
+                    row.id for row in existed
+                ],
+                'remain_qty': int(source.must_receive_qty or 0)
+            }), 200
+
+
         # ------------------------------------------------------------
         # 5. 記錄來源工序異常狀態
         # ------------------------------------------------------------
@@ -3037,6 +2852,7 @@ def copy_assemble_for_difference():
         # 前端若沒有傳：
         #   由來源目前應完成量 - abnormal_qty 計算。
         # ------------------------------------------------------------
+        '''
         source_current_qty = max(
             int(source.must_receive_qty or 0),
             int(source.ask_qty or 0),
@@ -3069,14 +2885,70 @@ def copy_assemble_for_difference():
                 ),
                 'assemble_data': []
             }), 400
+        '''
+        # 2026118版, modify
+        # ------------------------------------------------------------
+        # 6. 計算正常工序剩餘數量
+        # ------------------------------------------------------------
+        source_current_qty = max(
+            int(source.must_receive_qty or 0),
+            int(source.ask_qty or 0),
+            int(source.must_receive_end_qty or 0),
+            0
+        )
+
+        # 先檢查異常數量
+        if abnormal_qty > source_current_qty:
+            return jsonify({
+                'status': False,
+                'message': (
+                    f'異常數量 {abnormal_qty} '
+                    f'超過目前可處理數量 {source_current_qty}'
+                ),
+                'assemble_data': []
+            }), 400
+
+        # 唯一數量來源：已鎖定的 Assemble；不信任前端預算剩餘量。
+        if pre_must_qty is not None:
+            return jsonify({
+                'status': False,
+                'message': 'pre_must_receive_qty 已停用，請更新前端',
+                'assemble_data': []
+            }), 400
+        remain_qty = source_current_qty - abnormal_qty
+
+        # 檢查剩餘量
+        if remain_qty < 0:
+            return jsonify({
+                'status': False,
+                'message': '剩餘數量不可小於 0',
+                'assemble_data': []
+            }), 400
+
+        if remain_qty > source_current_qty:
+            return jsonify({
+                'status': False,
+                'message': '剩餘數量不可超過目前可處理數量',
+                'assemble_data': []
+            }), 400
+        #
 
         # ------------------------------------------------------------
         # 7. 更新來源正常工序的剩餘量
         # ------------------------------------------------------------
+        # source.must_receive_qty = remain_qty
+        # source.ask_qty = remain_qty
+        # source.total_ask_qty = remain_qty
+        # source.must_receive_end_qty = remain_qty
+        # 20261118版, modify
+        # 來源工序保留原有批次累計上限
+        # 這項修改有一個重要前提：remain_qty 必須由後端取得的原始剩餘量扣除異常數量，而不是採用前端已經扣減過的值。
         source.must_receive_qty = remain_qty
         source.ask_qty = remain_qty
-        source.total_ask_qty = remain_qty
         source.must_receive_end_qty = remain_qty
+
+        # 不在異常操作時直接覆寫 total_ask_qty
+        #
 
         updated_b110_rows = []
 
@@ -3099,7 +2971,8 @@ def copy_assemble_for_difference():
                     material_id=material_id,
                     release_batch_no=release_batch_no,
                     remain_qty=remain_qty,
-                    now_str=now_str
+                    now_str=now_str,
+                    source_assemble_id=source.id
                 )
             )
 
@@ -3157,45 +3030,7 @@ def copy_assemble_for_difference():
         # ------------------------------------------------------------
         # 10. 防止同一來源、同一異常量重複建立返工列
         # ------------------------------------------------------------
-        existed = (
-            s.query(Assemble)
-            .filter(
-                Assemble.material_id == material_id
-            )
-            .filter(
-                Assemble.is_copied_from_id
-                == source.id
-            )
-            .filter(
-                Assemble.must_receive_qty
-                == abnormal_qty
-            )
-            .filter(
-                Assemble.work_num.in_([
-                    'B109',
-                    'B110'
-                ])
-            )
-            .filter(
-                Assemble.reason == '異常返工'
-            )
-            .order_by(
-                Assemble.id.asc()
-            )
-            .all()
-        )
-
-        if existed:
-            s.commit()
-
-            return jsonify({
-                'status': True,
-                'message': '返工列已存在，不重複建立',
-                'assemble_data': [
-                    row.id for row in existed
-                ],
-                'remain_qty': remain_qty
-            }), 200
+        # 重複提交已在來源修改前檢查，避免重複扣減。
 
         # ------------------------------------------------------------
         # 11. 建立異常返工列共用函式
@@ -18256,6 +18091,7 @@ def create_product():
 """
 
 
+# 20261130版
 # 20260914版
 # 20260912版
 # 20260909版
@@ -19067,6 +18903,7 @@ def create_product():
                 for m in group_material_rows
             }
 
+            '''
             # 同一 request 如果 Warehouse 前端送來同訂單多個 item，
             # 第二筆起直接略過，避免重複建立 type=31 / Product。
             if order_num in processed_order_nums:
@@ -19116,6 +18953,46 @@ def create_product():
                 set(group_assemble_ids)
                 | auto_group_assemble_ids
             )
+            '''
+            # 20261130版, modify
+            is_order_copy_group = len(group_material_ids) > 1
+            is_batch_stockin = (
+                assemble_id > 0
+                and not is_merged_shortage_order
+                and not is_order_level_warehouse
+            )
+            is_group_stockin = (
+                is_merged_shortage_order
+                or is_order_level_warehouse
+                or (is_order_copy_group and not is_batch_stockin)
+            )
+
+            request_key = (
+                ("batch", material_id, assemble_id)
+                if is_batch_stockin
+                else ("order", order_num)
+            )
+            if request_key in processed_order_nums:
+                continue
+            processed_order_nums.add(request_key)
+
+            if is_group_stockin:
+                auto_group_assemble_ids = {
+                    int(row_id)
+                    for (row_id,) in s.query(Assemble.id).filter(
+                        Assemble.material_id.in_(group_material_ids),
+                        or_(
+                            Assemble.isWarehouseStationShow.is_(True),
+                            Assemble.process_step_code == 0,
+                        ),
+                    ).all()
+                }
+                group_assemble_ids = sorted(
+                    set(group_assemble_ids) | auto_group_assemble_ids
+                )
+            elif is_batch_stockin:
+                group_assemble_ids = [assemble_id]
+            #
 
             print(
                 "[createProduct]"
@@ -20054,7 +19931,7 @@ def create_product():
             #   只統計目前 Warehouse backing assemble
             #   所對應 material_id + assemble_id 的 type=31。
             # ====================================================
-
+            '''
             if not is_group_stockin:
 
                 # ------------------------------------------------
@@ -20073,6 +19950,63 @@ def create_product():
                 )
 
             else:
+            '''
+            # 20261130版, modify
+            batch_delivery_qty = 0
+
+            if is_batch_stockin:
+                if (
+                    assemble_record is None
+                    or not assemble_record.isWarehouseStationShow
+                    or assemble_record.process_step_code != 0
+                ):
+                    raise ValueError(
+                        f"assemble_id={assemble_id} 已離開待入庫清單，請重新整理"
+                    )
+
+                batch_delivery_qty = (
+                    _normalize_int(assemble_record.completed_qty, 0)
+                    or _normalize_int(assemble_record.total_completed_qty, 0)
+                    or _normalize_int(assemble_record.allOk_qty, 0)
+                    or _normalize_int(assemble_record.must_receive_end_qty, 0)
+                    or _normalize_int(assemble_record.must_receive_qty, 0)
+                )
+
+                finished_stockins = s.query(Process).filter(
+                    Process.material_id.in_(group_material_ids),
+                    Process.process_type == 31,
+                    Process.end_time.isnot(None),
+                    Process.end_time != "",
+                )
+
+                batch_stockin_qty = finished_stockins.filter(
+                    Process.material_id == material_id,
+                    Process.assemble_id == assemble_id,
+                ).with_entities(
+                    func.coalesce(func.sum(Process.process_work_time_qty), 0)
+                ).scalar()
+
+                batch_remaining_qty = max(
+                    0, batch_delivery_qty - int(batch_stockin_qty or 0)
+                )
+                if add_qty > batch_remaining_qty:
+                    raise ValueError(
+                        f"assemble_id={assemble_id} 入庫數量超過本批剩餘量；"
+                        f"剩餘={batch_remaining_qty}，本次={add_qty}"
+                    )
+
+                old_total = int(finished_stockins.with_entities(
+                    func.coalesce(func.sum(Process.process_work_time_qty), 0)
+                ).scalar() or 0)
+
+            elif not is_group_stockin:
+                old_total = _normalize_int(
+                    getattr(material, "total_allOk_qty", 0),
+                    0,
+                )
+
+            else:
+            #
 
                 # ------------------------------------------------
                 # group/copy/order-level：
@@ -20906,12 +20840,18 @@ def create_product():
                     process_id_to_use = 0
 
 
+                #else:
+                #
+                #    stockin_process = (
+                #        candidate_process
+                #    )
+                # 20261130版, modify
+                elif int(candidate_process.assemble_id or 0) != stockin_assemble_id:
+                    process_id_to_use = 0
+
                 else:
-
-                    stockin_process = (
-                        candidate_process
-                    )
-
+                    stockin_process = candidate_process
+                #
 
             # ----------------------------------------------------
             # B. 使用既有 31
@@ -21455,7 +21395,7 @@ def create_product():
                     and assemble_record
                     is not None
                 ):
-
+                    '''
                     row_delivery_qty = max(
                         _normalize_int(
                             assemble_record.completed_qty,
@@ -21476,6 +21416,19 @@ def create_product():
                         ),
                         #
                     )
+                    '''
+                    # 20261130版, modify
+                    row_delivery_qty = (
+                        batch_delivery_qty
+                        if is_batch_stockin
+                        else max(
+                            _normalize_int(assemble_record.completed_qty, 0),
+                            _normalize_int(assemble_record.total_completed_qty, 0),
+                            _normalize_int(assemble_record.must_receive_end_qty, 0),
+                            _normalize_int(assemble_record.must_receive_qty, 0),
+                        )
+                    )
+                    #
 
                     # ------------------------------------------------------------
                     # 20260831 修正

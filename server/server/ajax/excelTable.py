@@ -589,6 +589,58 @@ def count_excel_files():
     })
 
 
+# 20261030版
+# 加工線 Excel「作業」欄位驗證
+def validate_excel_process_seq_p(assemble_df, file_name):
+    errors = []
+
+    required_cols = ('訂單', '作業', '標準內文碼', '物料')
+    missing = [c for c in required_cols if c not in assemble_df.columns]
+
+    if missing:
+        return [
+            f"{file_name}：工序表缺少必要欄位：{', '.join(missing)}"
+        ]
+
+    for idx, row in assemble_df.iterrows():
+        work_num = str(row.get('標準內文碼') or '').strip()
+
+        # 原匯入程式不會建立沒有標準內文碼的工序
+        if not work_num or work_num.lower() == 'nan':
+            continue
+
+        value = row.get('作業')
+        value_str = str(value).strip()
+
+        valid = False
+
+        if pd.notna(value):
+            # 接受 Excel 數字 10、10.0，及文字 "10"
+            if isinstance(value, (int, float)):
+                valid = (
+                    float(value).is_integer()
+                    and float(value) > 0
+                )
+            else:
+                valid = bool(re.fullmatch(r'[0-9]+', value_str))
+                if valid:
+                    valid = int(value_str) > 0
+
+        if not valid:
+            order_num = normalize_order_number(row.get('訂單'))
+
+            errors.append(
+                f"Excel檔案={file_name}，"
+                f"第{idx + 2}列，"
+                f"訂單={order_num}，"
+                f"工序={work_num}，"
+                f"作業={value_str!r}："
+                f"作業順序必須為正整數"
+            )
+
+    return errors
+
+
 # 20260824版
 # 20260817版
 @excelTable.route("/readAllExcelFilesP", methods=['GET'])
@@ -699,6 +751,35 @@ def read_all_excel_files_p():
         bom_df = pd.read_excel(_path, sheet_name=1).fillna('')
 
         assemble_df = pd.read_excel(_path, sheet_name=2).fillna('')
+
+        # 20261030：Excel 加工工序順序預先驗證
+        seq_errors = validate_excel_process_seq_p(
+            assemble_df,
+            _file_name
+        )
+
+        if seq_errors:
+            error_message = (
+                "Excel 加工工序資料驗證失敗，"
+                "本檔案未匯入：\n"
+                + "\n".join(seq_errors[:20])
+            )
+
+            if len(seq_errors) > 20:
+                error_message += (
+                    f"\n另外還有 {len(seq_errors) - 20} 筆錯誤"
+                )
+
+            print("[Excel加工匯入][驗證失敗]")
+            print(error_message)
+
+            s.close()
+            return jsonify({
+                "status": False,
+                "message": error_message,
+                "errors": seq_errors
+            })
+        #
 
         print("columns: material_df")
         print(list(material_df.columns))
@@ -1485,6 +1566,7 @@ def read_all_excel_files_p():
   })
 
 
+# 20261112版
 @excelTable.route("/readAllExcelFiles", methods=['GET'])
 def read_all_excel_files():
   print("readAllExcelFiles....")
@@ -1570,7 +1652,7 @@ def read_all_excel_files():
 
         bom_df = pd.read_excel(_path, sheet_name=1)
 
-        """
+        '''
         ###  就算欄位叫 訂單 （尾巴多空白）、訂單\n（換行）、或改叫 單號，都能找到,
         ###  真的找不到候選欄位時，就回退第一欄（Excel 第一欄就是訂單/單號）,
         ###  BOM 過濾改用 bom_order_col，就不會再 KeyError: '訂單'
@@ -1591,7 +1673,7 @@ def read_all_excel_files():
             )
             bom_df = bom_df.astype({bom_order_col: object})
         ###
-        """
+        '''
 
         # 文本欄位可補空字串
         for col in ['物料', '物料說明']:
@@ -1662,6 +1744,24 @@ def read_all_excel_files():
             if not order_num:
               print(f"[警告] 單號為空，跳過該筆資料: {row.to_dict()}")
               continue
+
+            #
+            # 20261112：防止組裝線重複匯入工單
+            existing_order = (
+                s.query(Material.id)
+                .filter(Material.order_num == order_num)
+                .first()
+            )
+
+            if existing_order:
+                print(
+                    f"[組裝線匯入][重複工單] "
+                    f"order_num={order_num}，"
+                    f"existing_material_id={existing_order.id}，"
+                    f"略過建立"
+                )
+                continue
+            #
 
             tempQty = clean_nan(row.get('數量')) or 0
             temp_sd_time_B109 = float(clean_nan(row.get('B109組裝工時(分)')) or 0)
@@ -1956,6 +2056,7 @@ def export_to_excel_for_error():
     })
 
 
+# 20261112版
 # 20260825版
 @excelTable.route("/exportToExcelForAssembleInformationByWorkDate", methods=['POST'])
 def export_to_excel_for_assemble_information_by_work_date():
@@ -1967,6 +2068,23 @@ def export_to_excel_for_assemble_information_by_work_date():
     _start_date = (request_data.get('start_date') or '').strip()
     _end_date = (request_data.get('end_date') or '').strip()
     print("start_date, end_date:",_start_date, _end_date)
+
+    #
+    # 工作日期 Excel：接收畫面工單編號
+    order_nums = request_data.get("order_nums", None)
+
+    if order_nums is not None:
+        if not isinstance(order_nums, list):
+            return jsonify({
+                "status": False,
+                "message": "order_nums 必須是陣列"
+            }), 400
+
+        order_nums = list({
+            str(num).strip()
+            for num in order_nums
+            if num is not None and str(num).strip()
+        })
 
     now = datetime.datetime.now()
     today = now.strftime('%Y-%m-%d-%H%M')
@@ -2190,6 +2308,26 @@ def export_to_excel_for_assemble_information_by_work_date():
                     and_(Process.end_time.isnot(None), Process.end_time != '', func.date(Process.end_time) <= ed),
                 )
             )
+
+        # 20261112版
+        # 同時符合日期範圍及 Information 畫面工單清單
+
+        if order_nums is not None:
+
+            if not order_nums:
+                q = q.filter(False)
+
+            else:
+                q = (
+                    q.join(
+                        Material,
+                        Material.id == Process.material_id
+                    )
+                    .filter(
+                        Material.order_num.in_(order_nums)
+                    )
+                )
+        #
 
         process_rows = (
             q.order_by(Process.material_id.asc(), Process.begin_time.asc(), Process.id.asc())
@@ -2481,433 +2619,6 @@ def export_to_excel_for_assemble_information_by_work_date():
 
     finally:
         s.close()
-
-
-"""
-@excelTable.route("/exportToExcelForAssembleInformation", methods=['POST'])
-def export_to_excel_for_assemble_information():
-    print("exportToExcelForAssembleInformation....")
-
-    request_data = request.get_json(force=True) or {}
-    _blocks = request_data.get('blocks', [])
-    _name = request_data.get('name', '')
-
-    now = datetime.datetime.now()
-    today = now.strftime('%Y-%m-%d-%H%M')
-    file_name = f'組裝區在製品生產資訊查詢_{today}.xlsx'
-    export_dir = r'C:\vue\chumpower\excel_export'
-    os.makedirs(export_dir, exist_ok=True)
-    current_file = os.path.join(export_dir, file_name)
-
-    code_to_name = {
-        1 : '備料',
-        19: '等待AGV(備料區)',
-        2 : 'AGV運行(備料區->組裝區)',
-        20: 'AGV運行到組裝區',
-        21: '組裝',
-        22: '檢驗',
-        23: '雷射',
-        29: '等待AGV(組裝區)',
-        3 : 'AGV運行(組裝區->成品區)',
-        30: 'AGV運行到成品區',
-        31: '成品入庫',
-        5 : '堆高機運行(備料區->組裝區)',
-        6 : '堆高機運行(組裝區->成品區)',
-    }
-
-    # process_type -> Material 標工欄位
-    ptype_to_sd_field = {
-        21: "sd_time_B109",  # 組裝
-        22: "sd_time_B110",  # 檢驗
-        23: "sd_time_B106",  # 雷射(雷刻)
-    }
-
-    # AGV 名稱規則（含括號/不含括號都視為要清空姓名）
-    AGV_NAMES = {"AGV1-1", "AGV1-2", "AGV2-1", "AGV2-2",
-                 "(AGV1-1)", "(AGV1-2)", "(AGV2-1)", "(AGV2-2)"}
-
-    def to_dt(val):
-        if not val:
-            return None
-        if isinstance(val, datetime.datetime):
-            return val
-        if isinstance(val, datetime.date):
-            return datetime.datetime.combine(val, datetime.time.min)
-        if isinstance(val, str):
-            for fmt in ("%Y-%m-%d %H:%M:%S", "%Y/%m/%d %H:%M:%S",
-                        "%Y-%m-%d %H:%M", "%Y/%m/%d %H:%M"):
-                try:
-                    return datetime.datetime.strptime(val, fmt)
-                except ValueError:
-                    continue
-        return None
-
-    def fmt(dt):
-        return dt.strftime("%Y-%m-%d %H:%M:%S") if isinstance(dt, datetime.datetime) else ""
-
-    def _to_float(v, default=0.0):
-        try:
-            if v is None:
-                return default
-            s = str(v).strip()
-            if s == "" or s.lower() == "nan":
-                return default
-            return float(s)
-        except Exception:
-            return default
-
-    def _seconds_from_elapsed(val):
-
-        #將 elapsed / pause 可能的值轉成秒數：
-        #- 數值可能是秒或毫秒（過大視為毫秒）
-        #- 字串可能是 HH:MM:SS 或 MM:SS
-
-        if val is None:
-            return None
-
-        if isinstance(val, (int, float)):
-            x = float(val)
-            return x / 1000.0 if x > 1e7 else x
-
-        if isinstance(val, str):
-            s = val.strip()
-            if not s:
-                return None
-            if ":" in s:
-                parts = s.split(":")
-                try:
-                    parts = [float(p) for p in parts]
-                    if len(parts) == 3:
-                        h, m, sec = parts
-                        return h * 3600 + m * 60 + sec
-                    if len(parts) == 2:
-                        m, sec = parts
-                        return m * 60 + sec
-                except Exception:
-                    return None
-            try:
-                x = float(s)
-                return x / 1000.0 if x > 1e7 else x
-            except Exception:
-                return None
-
-        return None
-
-    def get_active_seconds(process, start_dt, end_dt, effective_end):
-
-        #實際有效秒數（排除暫停）：
-        #1) 優先用 elapsedActive_time / elapsed_active_time
-        #2) 次用 (end-start) - pause_time
-        #3) 都沒有就 (end-start)
-
-        for k in ("elapsedActive_time", "elapsed_active_time"):
-            v = getattr(process, k, None)
-            sec = _seconds_from_elapsed(v)
-            if sec is not None and sec >= 0:
-                return sec
-
-        if start_dt and effective_end:
-            total_sec = (effective_end - start_dt).total_seconds()
-            if total_sec < 0:
-                total_sec = 0
-
-            pause_sec = None
-            for k in ("pause_time", "paused_time", "pause_seconds", "paused_seconds"):
-                v = getattr(process, k, None)
-                pause_sec = _seconds_from_elapsed(v)
-                if pause_sec is not None and pause_sec >= 0:
-                    break
-
-            if pause_sec:
-                total_sec = max(total_sec - pause_sec, 0)
-
-            return total_sec
-
-        return None
-
-    if os.path.exists(current_file):
-        try:
-            os.remove(current_file)
-        except PermissionError:
-            return jsonify({"status": False, "message": "請關閉 Excel 檔案後重試", "file_name": ""}), 200
-
-    wb = Workbook()
-    ws = wb.worksheets[0]
-    ws.title = '組裝區在製品生產資訊查詢-' + _name
-    ws.sheet_properties.tabColor = '7da797'
-
-    # ✅ 加入「員工」欄位（工序/員工分開）
-    header = [
-        '訂單編號','物料', '說明', '交期', '訂單數量', '現況數量',
-        '工序', '員工',
-        '開始時間', '結束時間',
-        '實際耗時(分)', '實際工時(分/PCS)', '單件標工(分/PCS)', '註記'
-    ]
-    ws.append(header)
-
-    for idx, _ in enumerate(header, start=1):
-        cell = ws.cell(row=1, column=idx)
-        cell.font = Font(name='微軟正黑體', color='FF0000', bold=True)
-        cell.alignment = Alignment(horizontal='center')
-        ws.column_dimensions[cell.column_letter].width = 16
-
-    s = Session()
-    temp_file = current_file.replace(".xlsx", "_temp.xlsx")
-
-    try:
-        ###
-        ORDER_COL = header.index('訂單編號') + 1  # 目前就是 1
-        prev_order_num = None
-        group_idx = -1
-
-        fill_white = PatternFill("solid", fgColor="FFFFFFFF")
-        fill_gray  = PatternFill("solid", fgColor="FFEDF2F4")  # #edf2f4
-        ###
-        for obj in _blocks:
-            order_num = obj.get('order_num', '')
-            if not order_num:
-                continue
-
-            ###
-            # ✅ 訂單群組切換：同一張訂單的多列要同色，不同訂單間交錯
-            if order_num != prev_order_num:
-                group_idx += 1
-                prev_order_num = order_num
-
-            group_fill = fill_white if (group_idx % 2 == 0) else fill_gray
-            ###
-
-            material = s.query(Material).filter(Material.order_num == order_num).first()
-
-            work_qty = 0
-            if material and getattr(material, "total_delivery_qty", None):
-                work_qty = _to_float(material.total_delivery_qty, 0)
-            else:
-                work_qty = _to_float(obj.get("req_qty", 0), 0)
-
-            processes = material._process if (material and getattr(material, "_process", None)) else []
-            assemble_records = material._assemble if (material and getattr(material, "_assemble", None)) else []
-
-            if not processes:
-                ws.append([
-                    order_num,
-                    obj.get('material_num', ''),
-                    obj.get('comment', ''),
-                    obj.get('delivery_date', ''),
-                    obj.get('req_qty', ''),
-                    obj.get('delivery_qty', ''),
-                    '', '',  # 工序 / 員工
-                    '', '',  # 開始 / 結束
-                    '', '', '',  # 實際耗時 / 實際工時 / 單件標工
-                    ''
-                ])
-
-                ###
-                r = ws.max_row
-                c = ws.cell(row=r, column=ORDER_COL)
-                c.number_format = '@'
-                c.value = str(order_num)
-                c.fill = group_fill
-                ###
-
-                continue
-
-            for process in processes:
-                ###
-                alarm_proc_record = [a for a in assemble_records if ((a.id == process.assemble_id and process.has_started))]
-                if len(alarm_proc_record) == 1:
-                    alarm_msg_enable = alarm_proc_record[0].alarm_enable
-                    alarm_msg_isAssembleFirstAlarm = alarm_proc_record[0].isAssembleFirstAlarm
-                    if not alarm_msg_enable and not alarm_msg_isAssembleFirstAlarm:
-                      alarm_msg_string = (alarm_proc_record[0].alarm_message or '').strip()
-                    else:
-                      alarm_msg_string = ''
-
-                    if process.process_type == 21:
-                      alarm_msg_string = alarm_proc_record[0].Incoming1_Abnormal
-                else:
-                    alarm_msg_enable = True
-                    alarm_msg_isAssembleFirstAlarm = True
-                    alarm_msg_string = ''
-
-                    if (
-                      material.Incoming0_Abnormal != '' and
-                      process.end_time !='' and
-                      process.begin_time !='' and
-                      process.assemble_id==0 and
-                      process.process_type in [1, 5]
-                    ):
-                      alarm_msg_string = material.Incoming0_Abnormal
-                ###
-
-                ptype = getattr(process, "process_type", None)
-
-                # ✅ 工序欄：只放工序名稱
-                #process_name = code_to_name.get(ptype, '空白')
-                process_name_base = code_to_name.get(ptype, '空白')
-
-                # 取得擴充工序名稱
-                assemble_record = None
-                if process.assemble_id:
-                    assemble_record = s.query(Assemble).filter_by(id=process.assemble_id).first()
-
-                material_record = s.query(Material).filter_by(id=process.material_id).first()
-
-                import json
-                process_steps = {}
-
-                raw_ps = getattr(material_record, "process_steps", None)
-                if raw_ps:
-                    if isinstance(raw_ps, str):
-                        try:
-                            process_steps = json.loads(raw_ps)
-                        except Exception:
-                            process_steps = {}
-                    else:
-                        process_steps = raw_ps
-
-                schedule_name = ''
-
-                if assemble_record and assemble_record.schedule_id:
-                    work_num = str(assemble_record.work_num or '')
-                    schedule_id = int(assemble_record.schedule_id)
-
-                    if 'B109' in work_num:
-                        steps = process_steps.get('assemble', [])
-                    elif 'B110' in work_num:
-                        steps = process_steps.get('check', [])
-                    else:
-                        steps = []
-
-                    for step in steps:
-                        if int(step.get('id', 0)) == schedule_id:
-                            schedule_name = step.get('name', '')
-                            break
-
-                # ===== 組合 =====
-                if schedule_name:
-                    process_name_base = f"{process_name_base}({schedule_name})"
-                #
-
-                ## ✅ 若該工序為異常：process.normal_work_time = 0 或 2 → 工序名稱加上 '- 異常整修'
-                #nwt = getattr(process, "normal_work_time", None)
-                #try:
-                #    nwt_i = int(float(nwt)) if nwt is not None and str(nwt).strip() != "" else None
-                #except Exception:
-                #    nwt_i = None
-
-                #process_name = f"{process_name} - 異常整修" if (not alarm_msg_enable and not alarm_msg_isAssembleFirstAlarm) else f"{process_name}"
-                process_name_display = process_name_base + (" - 異常整修" if (not alarm_msg_enable and not alarm_msg_isAssembleFirstAlarm) else "")
-
-                # ✅ 員工欄：({員工編號}{員工姓名})，AGV 規則姓名清空
-                emp_col = ""
-                emp_id = (getattr(process, "user_id", "") or "").strip()
-
-                # ✅ 若「員工編號」本身就是 AGV1-1/AGV1-2/AGV2-1/AGV2-2（含括號也支援）→ 整格員工欄空白
-                AGV_IDS = {"AGV1-1", "AGV1-2", "AGV2-1", "AGV2-2", "(AGV1-1)", "(AGV1-2)", "(AGV2-1)", "(AGV2-2)"}
-                if emp_id in AGV_IDS:
-                    emp_col = ""
-                elif emp_id:
-                    user = s.query(User).filter_by(emp_id=emp_id).first()
-                    emp_short = emp_id.lstrip("0") if isinstance(emp_id, str) else str(emp_id)
-
-                    emp_name = (getattr(user, "emp_name", "") or "").strip() if user else ""
-
-                    # 這條你原本的規則仍保留：若姓名是 AGV… → 姓名清空（但不會影響 AGV 編號，因為上面已攔截）
-                    AGV_NAMES = {"AGV1-1", "AGV1-2", "AGV2-1", "AGV2-2", "(AGV1-1)", "(AGV1-2)", "(AGV2-1)", "(AGV2-2)"}
-                    if emp_name in AGV_NAMES:
-                        emp_name = ""
-
-                    emp_col = f"({emp_short}{emp_name})"
-
-                start_dt = to_dt(getattr(process, "begin_time", None))
-                end_dt = to_dt(getattr(process, "end_time", None)) if ptype != 31 else None
-                effective_end = end_dt if end_dt is not None else (now if start_dt else None)
-
-                active_sec = get_active_seconds(process, start_dt, end_dt, effective_end)
-                actual_minutes = ""
-                actual_per_pcs = ""
-                if active_sec is not None:
-                    actual_minutes = round(active_sec / 60.0, 2)
-                    if work_qty and work_qty > 0:
-                        actual_per_pcs = round(actual_minutes / work_qty, 4)
-
-                std_per_pcs = ""
-                sd_field = ptype_to_sd_field.get(ptype)
-                if sd_field and material and hasattr(material, sd_field):
-                    std_total_min = _to_float(getattr(material, sd_field, 0), 0)
-                    if work_qty and work_qty > 0 and std_total_min:
-                        std_per_pcs = round(std_total_min / work_qty, 4)
-
-                ###
-                ws.append([
-                    order_num,
-                    obj.get('material_num', ''),
-                    obj.get('comment', ''),
-                    obj.get('delivery_date', ''),
-                    obj.get('req_qty', ''),
-                    obj.get('delivery_qty', ''),
-                    #process_name,   # ✅ 工序
-                    process_name_display,
-                    emp_col,        # ✅ 員工
-                    fmt(start_dt),
-                    fmt(end_dt),
-                    actual_minutes,
-                    actual_per_pcs,
-                    std_per_pcs,
-                    alarm_msg_string
-                ])
-
-                ###
-                r = ws.max_row
-                c = ws.cell(row=r, column=ORDER_COL)
-                c.number_format = '@'
-                c.value = str(order_num)
-                c.fill = group_fill
-                ###
-
-                ###
-                if not alarm_msg_enable and not alarm_msg_isAssembleFirstAlarm:
-                  r = ws.max_row  # 剛寫入的那一列
-                  PROCESS_COL = header.index('工序') + 1  # header 你已經有了 :contentReference[oaicite:4]{index=4}
-                  cell = ws.cell(row=r, column=PROCESS_COL)
-
-                  rt = CellRichText()
-                  rt.append(TextBlock(InlineFont(rFont='微軟正黑體', sz=11), process_name_base))
-                  rt.append(TextBlock(InlineFont(rFont='微軟正黑體', sz=11, color='FFFF0000'), " - 異常整修"))
-                  cell.value = rt
-                ###
-
-        ###
-        ORDER_COL   = header.index('訂單編號') + 1
-        PROCESS_COL = header.index('工序') + 1
-        EMP_COL     = header.index('員工') + 1
-
-        oL = get_column_letter(ORDER_COL)
-        eL = get_column_letter(EMP_COL)
-
-        # ✅ 訂單編號、工序、員工 的標頭都會有下拉篩選（範圍含中間所有欄）
-        ws.auto_filter.ref = f"{oL}1:{eL}{ws.max_row}"
-        ###
-
-        wb.save(temp_file)
-        os.replace(temp_file, current_file)
-
-        return jsonify({'status': True, 'message': current_file, 'file_name': file_name}), 200
-
-    except Exception as e:
-        s.rollback()
-        try:
-            if os.path.exists(temp_file):
-                os.remove(temp_file)
-        except Exception:
-            pass
-        print("export_to_excel_for_assemble_information EXCEPTION:", repr(e))
-        return jsonify({'status': False, 'message': f'匯出失敗: {e}', 'file_name': ''}), 500
-
-    finally:
-        s.close()
-"""
 
 
 # 20250825版
@@ -4707,473 +4418,7 @@ def export_to_excel_for_assemble_information():
         s.close()
 
 
-"""
-@excelTable.route("/exportToExcelForProcessInformation", methods=['POST'])
-def export_to_excel_for_process_information():
-    print("exportToExcelForProcessInformation....")
-
-    request_data = request.get_json(force=True) or {}
-    _blocks = request_data.get('blocks', [])
-    _name = request_data.get('name', '')
-
-    now = datetime.datetime.now()
-    today = now.strftime('%Y-%m-%d-%H%M')
-    file_name = f'加工區在製品生產資訊查詢_{today}.xlsx'
-    export_dir = r'C:\vue\chumpower\excel_export'
-    os.makedirs(export_dir, exist_ok=True)
-    current_file = os.path.join(export_dir, file_name)
-
-    code_to_name = {
-        1 : '領料',
-        #19: '等待AGV(備料區)',
-        #2 : 'AGV運行(備料區->組裝區)',
-        #20: 'AGV運行到組裝區',
-        #21: '組裝',
-        #22: '檢驗',
-        #23: '雷射',
-        #29: '等待AGV(組裝區)',
-        #3 : 'AGV運行(組裝區->成品區)',
-        #30: 'AGV運行到成品區',
-        31: '成品入庫',
-        5 : '堆高機運行(領料區->加工區)',
-        6 : '堆高機運行(加工區->成品區)',
-    }
-
-    # process_type -> Material 標工欄位
-    ptype_to_sd_field = {
-        21: "sd_time_B109",  # 組裝
-        22: "sd_time_B110",  # 檢驗
-        23: "sd_time_B106",  # 雷射(雷刻)
-    }
-
-    s = Session()
-
-    ### for process add block ###
-    part_info_map = {}
-    step_to_part_code_map = {}
-    for p in s.query(P_Part).all():
-      code = (p.part_code or '').strip()
-      if not code:
-        continue
-      step = int(p.process_step_code or 0)
-
-      part_info_map[code] = {
-        'comment': (p.part_comment or '').strip(),
-        'process_step_code': step
-      }
-
-      # 反查：step_code -> part_code
-      # 若同 step_code 有多筆，你可以決定要不要覆蓋
-      if step and step not in step_to_part_code_map:
-        step_to_part_code_map[step] = code
-    ### end block ###
-
-    # AGV 名稱規則（含括號/不含括號都視為要清空姓名）
-    AGV_NAMES = {"AGV1-1", "AGV1-2", "AGV2-1", "AGV2-2",
-                 "(AGV1-1)", "(AGV1-2)", "(AGV2-1)", "(AGV2-2)"}
-
-    def to_dt(val):
-        if not val:
-            return None
-        if isinstance(val, datetime.datetime):
-            return val
-        if isinstance(val, datetime.date):
-            return datetime.datetime.combine(val, datetime.time.min)
-        if isinstance(val, str):
-            for fmt in ("%Y-%m-%d %H:%M:%S", "%Y/%m/%d %H:%M:%S",
-                        "%Y-%m-%d %H:%M", "%Y/%m/%d %H:%M"):
-                try:
-                    return datetime.datetime.strptime(val, fmt)
-                except ValueError:
-                    continue
-        return None
-
-    def fmt(dt):
-        return dt.strftime("%Y-%m-%d %H:%M:%S") if isinstance(dt, datetime.datetime) else ""
-
-    def _to_float(v, default=0.0):
-      try:
-        if v is None:
-          return default
-        s = str(v).strip()
-        if s == "" or s.lower() == "nan":
-          return default
-        return float(s)
-      except Exception:
-        return default
-
-    def _seconds_from_elapsed(val):
-
-        #將 elapsed / pause 可能的值轉成秒數：
-        #- 數值可能是秒或毫秒（過大視為毫秒）
-        #- 字串可能是 HH:MM:SS 或 MM:SS
-
-        if val is None:
-          return None
-
-        if isinstance(val, (int, float)):
-          x = float(val)
-          return x / 1000.0 if x > 1e7 else x
-
-        if isinstance(val, str):
-          s = val.strip()
-          if not s:
-            return None
-          if ":" in s:
-            parts = s.split(":")
-            try:
-              parts = [float(p) for p in parts]
-              if len(parts) == 3:
-                h, m, sec = parts
-                return h * 3600 + m * 60 + sec
-              if len(parts) == 2:
-                m, sec = parts
-                return m * 60 + sec
-            except Exception:
-              return None
-          try:
-            x = float(s)
-            return x / 1000.0 if x > 1e7 else x
-          except Exception:
-            return None
-
-        #end if_loop
-        return None
-
-    def get_active_seconds(process, start_dt, end_dt, effective_end):
-
-        #實際有效秒數（排除暫停）：
-        #1) 優先用 elapsedActive_time / elapsed_active_time
-        #2) 次用 (end-start) - pause_time
-        #3) 都沒有就 (end-start)
-
-        for k in ("elapsedActive_time", "elapsed_active_time"):
-            v = getattr(process, k, None)
-            sec = _seconds_from_elapsed(v)
-            if sec is not None and sec >= 0:
-                return sec
-
-        if start_dt and effective_end:
-            total_sec = (effective_end - start_dt).total_seconds()
-            if total_sec < 0:
-                total_sec = 0
-
-            pause_sec = None
-            for k in ("pause_time", "paused_time", "pause_seconds", "paused_seconds"):
-                v = getattr(process, k, None)
-                pause_sec = _seconds_from_elapsed(v)
-                if pause_sec is not None and pause_sec >= 0:
-                    break
-
-            if pause_sec:
-                total_sec = max(total_sec - pause_sec, 0)
-
-            return total_sec
-
-        return None
-
-    if os.path.exists(current_file):
-      try:
-        os.remove(current_file)
-      except PermissionError:
-        return jsonify({"status": False, "message": "請關閉 Excel 檔案後重試", "file_name": ""}), 200
-
-    wb = Workbook()
-    ws = wb.worksheets[0]
-    ws.title = '加工區在製品生產資訊查詢-' + _name
-    ws.sheet_properties.tabColor = '7da797'
-
-    # ✅ 加入「員工」欄位（工序/員工分開）
-    header = [
-        '訂單編號','物料', '說明', '交期', '訂單數量',
-        '數量', '廢品數量', '入庫數量',
-        '工序', '員工',
-        '開始時間', '結束時間',
-        '實際耗時(分)', '實際工時(分/PCS)', '單件標工(分/PCS)', '註記'
-    ]
-    ws.append(header)
-
-    for idx, _ in enumerate(header, start=1):
-        cell = ws.cell(row=1, column=idx)
-        cell.font = Font(name='微軟正黑體', color='FF0000', bold=True)
-        cell.alignment = Alignment(horizontal='center')
-        ws.column_dimensions[cell.column_letter].width = 16
-
-    #s = Session()
-    temp_file = current_file.replace(".xlsx", "_temp.xlsx")
-
-    try:
-        ###
-        ORDER_COL = header.index('訂單編號') + 1  # 目前就是 1
-        prev_order_num = None
-        group_idx = -1
-
-        fill_white = PatternFill("solid", fgColor="FFFFFFFF")
-        fill_gray  = PatternFill("solid", fgColor="FFEDF2F4")  # #edf2f4
-        ###
-
-        SCRAP_COL   = header.index('廢品數量') + 1
-        STOCKIN_COL = header.index('入庫數量') + 1
-
-        for obj in _blocks:
-            order_num = obj.get('order_num', '')
-            if not order_num:
-              continue
-
-            ###
-            # ✅ 訂單群組切換：同一張訂單的多列要同色，不同訂單間交錯
-            if order_num != prev_order_num:
-              group_idx += 1
-              prev_order_num = order_num
-
-            group_fill = fill_white if (group_idx % 2 == 0) else fill_gray
-            ###
-
-            material = s.query(P_Material).filter(P_Material.order_num == order_num).first()
-
-            work_qty = 0
-            if material and getattr(material, "total_delivery_qty", None):
-              work_qty = _to_float(material.total_delivery_qty, 0)
-            else:
-              work_qty = _to_float(obj.get("req_qty", 0), 0)
-
-            processes = material._process if (material and getattr(material, "_process", None)) else []
-            assemble_records = material._assemble if (material and getattr(material, "_assemble", None)) else []
-
-            if not processes:
-                ws.append([
-                    order_num,
-                    obj.get('material_num', ''),
-                    obj.get('comment', ''),
-                    obj.get('delivery_date', ''),
-                    obj.get('req_qty', ''),
-                    obj.get('delivery_qty', ''),
-                    '', ''        # '廢品數量', '入庫數量'
-                    '', '',       # 工序 / 員工
-                    '', '',       # 開始 / 結束
-                    '', '', '',   # 實際耗時 / 實際工時 / 單件標工
-                    ''            # 註記
-                ])
-
-                ###
-                r = ws.max_row
-
-                # 廢品數量：>0 才紅
-                v = ws.cell(row=r, column=SCRAP_COL).value
-                try:
-                    if v is not None and float(v) > 0:
-                        ws.cell(row=r, column=SCRAP_COL).font = Font(name='微軟正黑體', color='FFFF0000', bold=True)
-                except Exception:
-                    pass
-
-                # 入庫數量：>0 才綠
-                v = ws.cell(row=r, column=STOCKIN_COL).value
-                try:
-                    if v is not None and float(v) > 0:
-                        ws.cell(row=r, column=STOCKIN_COL).font = Font(name='微軟正黑體', color='FF00B050', bold=True)  # Excel 常用綠
-                except Exception:
-                    pass
-
-                c = ws.cell(row=r, column=ORDER_COL)
-                c.number_format = '@'
-                c.value = str(order_num)
-                c.fill = group_fill
-                ###
-
-                continue
-
-            for process in processes:
-
-                bt = (process.begin_time or "").strip() if isinstance(process.begin_time, str) else ("" if not process.begin_time else str(process.begin_time).strip())
-                # ✅ begin_time 空就略過（但 5/6 允許）
-                if (not bt or bt == "0000-00-00 00:00:00") and getattr(process, "process_type", None) not in {5, 6}:
-                    continue
-
-                # 先抓這筆 process 對應的 assemble（同一筆）
-                assm = next((a for a in assemble_records if a.id == process.assemble_id), None)
-
-                scrap_qty = getattr(assm, "abnormal_qty", None) if assm else None
-                stockin_qty = getattr(assm, "completed_qty", None) if assm else None
-
-                ###
-                alarm_proc_record = [a for a in assemble_records if ((a.id == process.assemble_id and process.has_started))]
-                if len(alarm_proc_record) == 1:
-                    alarm_msg_enable = alarm_proc_record[0].alarm_enable
-                    alarm_msg_isAssembleFirstAlarm = alarm_proc_record[0].isAssembleFirstAlarm
-                    if not alarm_msg_enable and not alarm_msg_isAssembleFirstAlarm:
-                      alarm_msg_string = (alarm_proc_record[0].alarm_message or '').strip()
-                    else:
-                      alarm_msg_string = ''
-
-                    if process.process_type == 21:
-                      alarm_msg_string = alarm_proc_record[0].Incoming1_Abnormal
-                else:
-                    alarm_msg_enable = True
-                    alarm_msg_isAssembleFirstAlarm = True
-                    alarm_msg_string = ''
-
-                    if (
-                      material.Incoming0_Abnormal != '' and
-                      process.end_time !='' and
-                      process.begin_time !='' and
-                      process.assemble_id==0 and
-                      process.process_type in [1, 5]
-                    ):
-                      alarm_msg_string = material.Incoming0_Abnormal
-                ###
-
-                ptype = getattr(process, "process_type", None)
-
-                # ✅ 工序欄：只放工序名稱
-                #process_name = code_to_name.get(ptype, '空白')
-                process_name_base = code_to_name.get(ptype, '空白')
-
-                # ✅ 非 1/5/6/31 且有 assemble_id 的工序：用 work_num 去 P_Part 找 comment
-                if process.assemble_id and ptype not in {1, 5, 6, 31}:
-                    assm = next((a for a in assemble_records if a.id == process.assemble_id), None)
-                    if assm:
-                        key = (assm.work_num or '').strip()        # P_Assemble.work_num，例如 'B107-02'
-                        part_info = part_info_map.get(key)
-                        if part_info and part_info.get('comment'):
-                            process_name_base = part_info['comment']   # ✅ 轉成中文工序名稱
-                        else:
-                            process_name_base = key or process_name_base
-
-                process_name_display = process_name_base + (" - 異常整修" if (not alarm_msg_enable and not alarm_msg_isAssembleFirstAlarm) else "")
-
-                # ✅ 員工欄：({員工編號}{員工姓名})，AGV 規則姓名清空
-                emp_col = ""
-                emp_id = (getattr(process, "user_id", "") or "").strip()
-
-                # ✅ 若「員工編號」本身就是 AGV1-1/AGV1-2/AGV2-1/AGV2-2（含括號也支援）→ 整格員工欄空白
-                AGV_IDS = {"AGV1-1", "AGV1-2", "AGV2-1", "AGV2-2", "(AGV1-1)", "(AGV1-2)", "(AGV2-1)", "(AGV2-2)"}
-                if emp_id in AGV_IDS:
-                    emp_col = ""
-                elif emp_id:
-                    user = s.query(User).filter_by(emp_id=emp_id).first()
-                    emp_short = emp_id.lstrip("0") if isinstance(emp_id, str) else str(emp_id)
-
-                    emp_name = (getattr(user, "emp_name", "") or "").strip() if user else ""
-
-                    # 這條你原本的規則仍保留：若姓名是 AGV… → 姓名清空（但不會影響 AGV 編號，因為上面已攔截）
-                    AGV_NAMES = {"AGV1-1", "AGV1-2", "AGV2-1", "AGV2-2", "(AGV1-1)", "(AGV1-2)", "(AGV2-1)", "(AGV2-2)"}
-                    if emp_name in AGV_NAMES:
-                        emp_name = ""
-
-                    emp_col = f"({emp_short}{emp_name})"
-
-                start_dt = to_dt(getattr(process, "begin_time", None))
-                end_dt = to_dt(getattr(process, "end_time", None)) if ptype != 31 else None
-                effective_end = end_dt if end_dt is not None else (now if start_dt else None)
-
-                active_sec = get_active_seconds(process, start_dt, end_dt, effective_end)
-                actual_minutes = ""
-                actual_per_pcs = ""
-                if active_sec is not None:
-                    actual_minutes = round(active_sec / 60.0, 2)
-                    if work_qty and work_qty > 0:
-                        actual_per_pcs = round(actual_minutes / work_qty, 4)
-
-                std_per_pcs = ""
-                sd_field = ptype_to_sd_field.get(ptype)
-                if sd_field and material and hasattr(material, sd_field):
-                    std_total_min = _to_float(getattr(material, sd_field, 0), 0)
-                    if work_qty and work_qty > 0 and std_total_min:
-                        std_per_pcs = round(std_total_min / work_qty, 4)
-
-                ###
-
-                assm = None
-                if process.assemble_id and int(process.assemble_id) != 0:
-                    assm = next((a for a in assemble_records if a.id == process.assemble_id), None)
-
-                scrap_qty = ''
-                stockin_qty = ''
-
-                if assm:
-                    aq = int(getattr(assm, "abnormal_qty", 0) or 0)
-                    scrap_qty = aq if aq > 0 else ''
-
-                    if process.process_type == 31:
-                        cq = int(getattr(assm, "completed_qty", 0) or 0)
-                        stockin_qty = cq if cq != 0 else ''   # 若你想 0 也顯示就改成 stockin_qty = cq
-
-                ws.append([
-                    order_num,
-                    obj.get('material_num', ''),
-                    obj.get('comment', ''),
-                    obj.get('delivery_date', ''),
-                    obj.get('req_qty', ''),
-                    obj.get('delivery_qty', ''),
-
-                    scrap_qty,          # ✅ 廢品數量
-                    stockin_qty,        # ✅ 入庫數量
-
-                    process_name_display,
-                    emp_col,        # ✅ 員工
-                    fmt(start_dt),
-                    fmt(end_dt),
-                    actual_minutes,
-                    actual_per_pcs,
-                    std_per_pcs,
-                    alarm_msg_string
-                ])
-
-                last_col_letter = get_column_letter(ws.max_column)          # 例如 N
-                ws.auto_filter.ref = f"A1:{last_col_letter}{ws.max_row}"    # 例如 A1:N123
-
-                ###
-                r = ws.max_row
-                c = ws.cell(row=r, column=ORDER_COL)
-                c.number_format = '@'
-                c.value = str(order_num)
-                c.fill = group_fill
-                ###
-
-                ###
-                if not alarm_msg_enable and not alarm_msg_isAssembleFirstAlarm:
-                  r = ws.max_row  # 剛寫入的那一列
-                  PROCESS_COL = header.index('工序') + 1  # header 你已經有了 :contentReference[oaicite:4]{index=4}
-                  cell = ws.cell(row=r, column=PROCESS_COL)
-
-                  rt = CellRichText()
-                  rt.append(TextBlock(InlineFont(rFont='微軟正黑體', sz=11), process_name_base))
-                  rt.append(TextBlock(InlineFont(rFont='微軟正黑體', sz=11, color='FFFF0000'), " - 異常整修"))
-                  cell.value = rt
-                ###
-
-        ###
-        ORDER_COL   = header.index('訂單編號') + 1
-        PROCESS_COL = header.index('工序') + 1
-        EMP_COL     = header.index('員工') + 1
-
-        oL = get_column_letter(ORDER_COL)
-        eL = get_column_letter(EMP_COL)
-
-        # ✅ 訂單編號、工序、員工 的標頭都會有下拉篩選（範圍含中間所有欄）
-        ws.auto_filter.ref = f"{oL}1:{eL}{ws.max_row}"
-        ###
-
-        wb.save(temp_file)
-        os.replace(temp_file, current_file)
-
-        return jsonify({'status': True, 'message': current_file, 'file_name': file_name}), 200
-
-    except Exception as e:
-        s.rollback()
-        try:
-            if os.path.exists(temp_file):
-                os.remove(temp_file)
-        except Exception:
-            pass
-        print("export_to_excel_for_process_information EXCEPTION:", repr(e))
-        return jsonify({'status': False, 'message': f'匯出失敗: {e}', 'file_name': ''}), 500
-
-    finally:
-        s.close()
-"""
-
-
+# 20261112版
 # 20260825版
 # 20260820版
 @excelTable.route(
@@ -5202,6 +4447,33 @@ def export_to_excel_for_process_information():
         'name',
         ''
     )
+
+    # 20261112版 add
+    date_mode = request_data.get("date_mode", "delivery")
+    start_date = request_data.get("start_date") or None
+    end_date = request_data.get("end_date") or None
+
+    if date_mode not in ("delivery", "work"):
+        return jsonify({
+            "status": False,
+            "message": "無效的日期模式"
+        }), 400
+
+    try:
+        sd = datetime.date.fromisoformat(start_date) if start_date else None
+        ed = datetime.date.fromisoformat(end_date) if end_date else None
+    except ValueError:
+        return jsonify({
+            "status": False,
+            "message": "日期格式必須為 YYYY-MM-DD"
+        }), 400
+
+    if sd and ed and sd > ed:
+        return jsonify({
+            "status": False,
+            "message": "開始日期不可晚於結束日期"
+        }), 400
+    #
 
     now = datetime.datetime.now()
 
@@ -6149,6 +5421,41 @@ def export_to_excel_for_process_information():
 
                 cell.value = rt
 
+        # 20261112版
+        work_order_nums = None
+
+        if date_mode == "work":
+            q = (
+                s.query(P_Material.order_num)
+                .join(
+                    P_Process,
+                    P_Process.material_id == P_Material.id
+                )
+            )
+
+            conditions = []
+
+            for column in (P_Process.begin_time, P_Process.end_time):
+                parts = [column.isnot(None), column != ""]
+
+                if sd:
+                    parts.append(func.date(column) >= sd.isoformat())
+                if ed:
+                    parts.append(func.date(column) <= ed.isoformat())
+
+                conditions.append(and_(*parts))
+
+            if not sd and not ed:
+                # 未選日期時不限制工作日期
+                work_order_nums = None
+            else:
+                work_order_nums = {
+                    str(order_num)
+                    for (order_num,) in q.filter(
+                        or_(*conditions)
+                    ).distinct().all()
+                }
+        #
 
         # ========================================================
         # _blocks
@@ -6172,11 +5479,17 @@ def export_to_excel_for_process_information():
             if order_num in processed_orders:
                 continue
 
+            # 20261112版 add
+            if (
+                work_order_nums is not None
+                and order_num not in work_order_nums
+            ):
+                continue
+            #
 
             processed_orders.add(
                 order_num
             )
-
 
             group_idx += 1
 

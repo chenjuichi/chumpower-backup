@@ -143,13 +143,17 @@
           </v-row>
 
           <!-- 第二行 -->
+          <!-- :disabled="c_isBlinking" -->
+          <!-- 20261127版, modify -->
           <v-row align="center">
             <v-col cols="12" md="2" class="d-flex justify-start"></v-col>
             <!-- 入庫登記 -->
             <v-col cols="12" md="4" class="d-flex justify-start">
               <AddToCartButton
                 text="入庫登記"
-                :disabled="c_isBlinking"
+
+                :disabled="c_isBlinking || isWarehouseSubmitting"
+
                 style="padding-left:5px; padding-right:5px; position:relative; top:-2px;"
                 @click="onClickWarehouseIn"
               />
@@ -813,7 +817,7 @@ const updateAssemble = apiOperation('post', '/updateAssemble');
 const updateAGV = apiOperation('post', '/updateAGV');
 const getWarehouseForAssembleByHistory = apiOperation('post', '/getWarehouseForAssembleByHistory');
 const getWarehouseHistory = apiOperation('post', '/getWarehouseHistory');
-const createProcess = apiOperation('post', '/createProcess');
+//const createProcess = apiOperation('post', '/createProcess');
 const createProduct = apiOperation('post', '/createProduct');
 
 const archiveWarehouseOrders = apiOperation('post', '/archiveWarehouseOrders');
@@ -827,7 +831,7 @@ const archiveAllStockinAssembleMaterials = apiOperation('post', '/archiveAllStoc
 //=== p_tables維護用 api ==
 import { p_apiOperation }  from '../mixins/p_crud.js';
 
-const createProcessP = p_apiOperation('post', '/createProcessP');
+//const createProcessP = p_apiOperation('post', '/createProcessP');
 const createProductP = p_apiOperation('post', '/createProductP');
 const updateAssembleP = p_apiOperation('post', '/updateAssembleP');
 const updateMaterialP = p_apiOperation('post', '/updateMaterialP');
@@ -842,7 +846,6 @@ const { initAxios } = myMixin();
 const props = defineProps({ showFooter: Boolean });
 
 //=== data ===
-
 const stockinCount = ref(0);
 
 // 入庫對話框相關
@@ -851,10 +854,7 @@ const endMessage = ref('確定？');
 const confirmRef = ref(null);
 
 const warehouseAnimationVisible = ref(false);
-//const warehouseAnimationVisible = ref(true);
-const start_x = ref(-120);   // 起始位置(px)
-const time_x = ref(10);       // 移動時間(秒)
-const length_x = ref(820);   // 移動距離(px)
+const isWarehouseSubmitting = ref(false);         // 20261127版, add
 
 const warehouseBtn = ref(null)
 const animationLeft = ref(0)
@@ -866,7 +866,6 @@ const snackbar_color = ref('red accent-2');   // default: 'red accent-2'
 const panelX = ref(810);
 const panelY = ref(11);
 const activeColor = ref('green')  // 預設亮綠燈, 區域閒置
-const panel_flag = ref(false)     // 允許拖曳的開關
 
 const screenSizeInInches = ref(null);
 
@@ -875,7 +874,6 @@ const barcodeInput = ref(null);
 
 const editDialogBtnDisable = ref(true);
 
-const fromDateMenu = ref(false);              // 日期menu 打開/關閉
 
 const fromDateVal = ref('');
 
@@ -1236,12 +1234,30 @@ initialize();
 
 //=== method ===
 
+/*
 // 剩餘應入庫量
 const getRemainQty = (row) => {
   const delivery = Number(row.delivery_qty) || 0;          // 到庫數量
   const stocked  = Number(row.total_allOk_qty) || 0;       // 已入庫總數量
   return Math.max(0, delivery - stocked);                  // 剩餘應入庫量
 };
+*/
+//
+// 20261117版 FIX：組裝線優先使用 Flask 已計算的可入庫量
+const getRemainQty = (row) => {
+  const line = String(row.line || '').trim().toLowerCase();
+
+  if (line === 'assemble' && row.must_allOk_qty != null) {
+    return Math.max(0, Number(row.must_allOk_qty) || 0);
+  }
+
+  // 保留加工線原有計算方式
+  const delivery = Number(row.delivery_qty) || 0;
+  const stocked = Number(row.total_allOk_qty) || 0;
+
+  return Math.max(0, delivery - stocked);
+};
+//
 
 const setActive2 = async (value) => {
   history.value = value;       // 設置當前活動按鈕
@@ -1341,6 +1357,7 @@ const getRowProps = (item, index) => {
 // 定義一個延遲函數
 const delay = (ms) => new Promise(resolve => setTimeout(resolve, ms));
 
+/*
 const checkQtyField = (item) => {
   // 將輸入值轉換為數字，並確保是有效的數字，否則設為 0
 
@@ -1364,6 +1381,60 @@ const checkQtyField = (item) => {
     over_qty_alarm.value = '';        // 清除警告
   }
 };
+*/
+//
+// 20261117版 FIX：入庫數量驗證
+const checkQtyField = (item) => {
+  const line = String(item.line || '').trim().toLowerCase();
+
+  const mustQty = Number(item.must_allOk_qty) || 0;
+  const maxQty = Number(item.delivery_qty) || 0;
+  const inputQty = Number(item.allOk_qty) || 0;
+  const total_allOk_qty = Number(item.total_allOk_qty) || 0;
+
+  let isOverQty = false;
+  let alarmMessage = '';
+
+  // 不允許負數或非整數
+  if (
+    !Number.isInteger(inputQty) ||
+    inputQty < 0
+  ) {
+    isOverQty = true;
+    alarmMessage = '入庫數量必須為非負整數!';
+  }
+
+  // 組裝線：使用後端計算的本次可入庫量
+  else if (line === 'assemble' && item.must_allOk_qty != null) {
+    if (inputQty > mustQty) {
+      isOverQty = true;
+      alarmMessage = `本次入庫數量不可超過 ${mustQty} 件!`;
+    }
+  }
+
+  // 加工線及其他舊流程：保留原有驗證方式
+  else {
+    if ((inputQty + total_allOk_qty) > maxQty) {
+      isOverQty = true;
+      alarmMessage = '入庫數量與已入庫總數量的和太大!';
+    }
+  }
+
+  if (isOverQty) {
+    over_qty_alarm.value = alarmMessage;
+    item.tooltipVisible = true;
+    item.isError = true;
+
+    setTimeout(() => {
+      item.tooltipVisible = false;
+    }, 3000);
+  } else {
+    item.tooltipVisible = false;
+    item.isError = false;
+    over_qty_alarm.value = '';
+  }
+};
+//
 
 const handleKeyDown = (event) => {
   const inputChar = event.key;
@@ -1508,18 +1579,6 @@ const updateItem2 = async (item) => {
   }
 };
 
-/*
-const calculatePeriodTime = (start, end) => {     // 計算兩個時間之間的間隔，並以 hh:mm:ss 格式返回
-  const diffMs = end - start;                     // 差異時間（毫秒）
-  const diffSeconds = Math.floor(diffMs / 1000);  // 轉換為秒
-
-  const hours = Math.floor(diffSeconds / 3600);
-  const minutes = Math.floor((diffSeconds % 3600) / 60);
-  const seconds = diffSeconds % 60;
-
-  return `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
-};
-*/
 const formatDateTime = (date) => {
   if (!date || !(date instanceof Date)) {
     console.error("Invalid date passed to formatDateTime:", date);
@@ -1535,184 +1594,6 @@ const formatDateTime = (date) => {
   return `${yyyy}-${mm}-${dd} ${hh}:${min}:${ss}`;
 };
 
-/*
-const onClickWarehouseIn = async () => {
-  console.log("onClickWarehouseIn...")
-
-  const selectedIds = Array.isArray(selectedItems.value) ? [...new Set(selectedItems.value)] : [];
-
-  if (selectedIds.length === 0) {
-    showSnackbar('請選擇入庫的工單!', 'red accent-2');
-    return;
-  }
-
-  try {
-    let successCount = 0;
-
-    for (const id of selectedIds) {
-      const targetIndex = warehouses.value.findIndex((kk) => kk.index === id);
-      if (targetIndex === -1) continue;
-
-      const row = warehouses.value[targetIndex];
-
-      const current_material_id = row.id;
-      const current_assemble_id = row.assemble_id;
-
-      const current_process_id = row.process_id;
-
-      // ✅ 1) 應入庫良品數（已扣掉 abnormal_qty）
-      //    優先：must_receive_end_qty / total_ask_qty_end
-      const current_must_qty = Number(
-        row.must_receive_end_qty ?? row.total_ask_qty_end ?? row.must_allOk_qty ?? 0
-      );
-
-      // 已入庫總數
-      const current_total_qty = Number(row.total_allOk_qty ?? 0);
-
-      const current_line = String(row.line || '').trim().toLowerCase(); // 'process' / 'assemble'
-      const updateAssem = pick(current_line, updateAssemble, updateAssembleP);
-      const updateMat   = pick(current_line, updateMaterial, updateMaterialP);
-
-      // ✅ 2) 本次入庫量 d2：沒輸入或為 0 → 預設用到庫數量
-      let d2 = 0;
-      if (!row.allOk_qty || Number(row.allOk_qty) === 0) {
-        //d2 = Number(row.delivery_qty) || 0;
-        d2 = getRemainQty(row);
-      } else {
-        d2 = Number(row.allOk_qty) || 0;
-      }
-
-      // qty=0 不允許
-      if (d2 <= 0) {
-        showSnackbar('入庫數量不可為 0', 'red accent-2');
-        continue;
-      }
-
-      // ✅ 3) 用良品 must 計算差額（允許分批入庫）
-      const new_total = current_total_qty + d2;
-      const is_done = (current_must_qty > 0) ? (new_total >= current_must_qty) : false;
-
-      console.log("[WAREHOUSE] must=", current_must_qty, "old_total=", current_total_qty, "d2=", d2, "new_total=", new_total, "done=", is_done);
-
-      // ======================================
-      // A) 先寫入庫流程：建立 process(31) + product
-      // ======================================
-      const nowStr = formatDateTime(new Date());
-      const createProc = (current_line === 'process') ? createProcessP : createProcess;
-      const createProd = (current_line === 'process') ? createProductP : createProduct;
-
-      const productPayload = {
-        material_id: current_material_id,
-        assemble_id: current_assemble_id,
-        process_id: current_process_id,
-        user_id: currentUser.value?.empID ?? '',
-        line_difference: (current_line === 'process') ? 1 : 0,
-
-        // ✅ 不送 process_id，讓後端 createProductP 自己補 31
-        // process_id: 0,
-
-        allOk_qty: d2,
-        good_qty: d2,
-        non_good_qty: 0,
-        delivery_qty: Number(row.delivery_qty) || 0,
-        assemble_qty: 0,
-      };
-      await createProd(productPayload);
-
-      // ======================================
-      // B) 更新 Assemble / Material 狀態
-      // ======================================
-
-      // 先把本次入庫量寫回 assemble.allOk_qty（供你畫面/報表用）
-      await updateAssem({
-        assemble_id: current_assemble_id,
-        record_name: 'allOk_qty',
-        record_data: d2,
-      });
-
-      // 未完成：保持可入庫（不要鎖住）
-      if (!is_done) {
-        await updateAssem({
-          assemble_id: current_assemble_id,
-          record_name: 'input_allOk_disable',
-          record_data: false,
-        });
-
-        // 更新前端：累計加上去、清空輸入框
-        warehouses.value[targetIndex] = {
-          ...warehouses.value[targetIndex],
-          total_allOk_qty: new_total,
-          allOk_qty: 0,
-          input_allOk_disable: false,
-        };
-
-        // ✅ 分批入庫時不要 continue/不要移除，保留讓你下次再入庫
-        continue;
-      }
-
-      // ✅ 完成：才標記入庫完成 / isStockIn，並讓等待清單不再顯示
-      await updateMat({
-        id: current_material_id,
-        record_name: 'show2_ok',
-        record_data: current_line === 'process' ? 8 : 12,
-      });
-      await updateMat({
-        id: current_material_id,
-        record_name: 'show3_ok',
-        record_data: current_line === 'process' ? 8 : 13,
-      });
-
-      await updateAssem({
-        assemble_id: current_assemble_id,
-        record_name: 'input_allOk_disable',
-        record_data: true,
-      });
-      await updateAssem({
-        assemble_id: current_assemble_id,
-        record_name: 'isWarehouseStationShow',
-        record_data: true,
-      });
-      await updateAssem({
-        assemble_id: current_assemble_id,
-        record_name: 'isStockIn',
-        record_data: true,
-      });
-
-      // 更新前端並移除該筆（完成就不該再出現在等待清單）
-      warehouses.value.splice(targetIndex, 1);
-
-      successCount++;
-    }
-
-
-    // 成功至少一筆才更新 AGV 狀態（在成品區、ready）
-    if (successCount > 0) {
-      await updateAGV({
-        id: 1,
-        status: 0,        // ready
-        station: 3,       // 在成品區
-      });
-    }
-
-    await delay(3000);    // 延遲 3 秒
-
-    // 清理選取與歷史
-    selectedItems.value = [];
-    if (localStorage.getItem('selectedItems'))
-      localStorage.removeItem('selectedItems');
-
-    history.value = false;
-    if (localStorage.getItem('history'))
-      localStorage.removeItem('history');
-  } catch (err) {
-    console.error('入庫流程發生例外：', err);
-    showSnackbar('入庫流程執行失敗，請稍後再試', 'red accent-2');
-  }
-  //待待
-  //window.location.reload(true);   // true:強制從伺服器重新載入, false:從瀏覽器快取中重新載入頁面（較快，可能不更新最新內容,預設)
-};
-*/
-
 const updateAnimationPosition = () => {
   if (!warehouseBtn.value?.$el)
     return
@@ -1722,310 +1603,15 @@ const updateAnimationPosition = () => {
   animationLeft.value = rect.right + 10;
 }
 
-/*
-// 20260709版
-const onClickWarehouseIn = async () => {
-
-  updateAnimationPosition();
-
-  console.log("onClickWarehouseIn...");
-
-  const selectedIds = Array.isArray(selectedItems.value)
-    ? [...new Set(selectedItems.value)]
-    : [];
-
-  if (selectedIds.length === 0) {
-    showSnackbar('請選擇入庫的工單!', 'red accent-2');
-    return;
-  }
-
-  warehouseAnimationVisible.value = true;
-
-  try {
-    let successCount = 0;
-
-    for (const id of selectedIds) {
-      const targetIndex = warehouses.value.findIndex((kk) => kk.index === id);
-      if (targetIndex === -1) continue;
-
-      const row = warehouses.value[targetIndex];
-
-      const current_material_id = row.id;
-      const current_assemble_id = row.assemble_id;
-      const current_process_id = row.process_id;
-
-      const current_must_qty = Number(
-        row.must_receive_end_qty ?? row.total_ask_qty_end ?? row.must_allOk_qty ?? 0
-      );
-
-      const current_total_qty = Number(row.total_allOk_qty ?? 0);
-
-      const current_line = String(row.line || '').trim().toLowerCase();
-      const updateAssem = pick(current_line, updateAssemble, updateAssembleP);
-      const updateMat   = pick(current_line, updateMaterial, updateMaterialP);
-      const createProd  = (current_line === 'process') ? createProductP : createProduct;
-
-
-      // 20260909版
-      const productPayload = {
-        material_id: current_material_id,
-        assemble_id: current_assemble_id,
-
-        // 組裝線 Warehouse 上的 process_id 通常是搬運 3 / 6，
-        // 入庫 process 31 交給後端建立。
-        process_id:
-          current_line === 'assemble'
-            ? 0
-            : current_process_id,
-
-        user_id:
-          currentUser.value?.empID ?? '',
-
-        line_difference:
-          current_line === 'process'
-            ? 1
-            : 0,
-
-        allOk_qty: d2,
-        good_qty: d2,
-        non_good_qty: 0,
-
-        delivery_qty:
-          Number(row.delivery_qty) || 0,
-
-        assemble_qty:
-          current_line === 'assemble'
-            ? 0
-            : Number(row.assemble_qty || 0),
-
-        // ----------------------------------------------------------
-        // 20260909
-        // 組裝線 order-level 入庫資訊
-        // 後端仍會依 order_num 自己重新取得完整 material group，
-        // 這裡主要提供資訊與相容性。
-        // ----------------------------------------------------------
-        is_merged_shortage_order:
-          row.is_merged_shortage_order === true,
-
-        is_order_level_warehouse:
-          row.is_order_level_warehouse === true,
-
-        group_material_ids:
-          Array.isArray(row.group_material_ids)
-            ? row.group_material_ids
-            : [current_material_id],
-
-        group_assemble_ids:
-          Array.isArray(row.group_assemble_ids)
-            ? row.group_assemble_ids
-            : (
-                current_assemble_id
-                  ? [current_assemble_id]
-                  : []
-              ),
-      };
-
-      console.log(
-        '[Warehouse][20260909 createProduct]',
-        {
-          order_num: row.order_num,
-          payload: productPayload,
-        }
-      );
-
-      const resp = await createProd(productPayload);
-
-      if (!resp?.status) {
-        throw new Error(
-          resp?.error
-          || 'createProduct/createProductP failed'
-        );
-      }
-
-      // 20260909：
-      // 組裝線的 order-level 狀態全部交給 createProduct() 後端處理。
-      // 前端不要再只更新 representative material / assemble。
-      if (current_line === 'assemble') {
-        console.log(
-          '[Warehouse][20260909 assemble stockin success]',
-          {
-            order_num: row.order_num,
-            material_id: current_material_id,
-            qty: d2,
-            resp,
-          }
-        );
-
-        successCount++;
-        continue;
-      }
-
-      // 前端同步更新本次輸入值
-      await updateAssem({
-        assemble_id: current_assemble_id,
-        record_name: 'allOk_qty',
-        //record_data: d2,
-        record_data: new_total,
-      });
-
-      if (!is_done) {
-        await updateAssem({
-          assemble_id: current_assemble_id,
-          record_name: 'input_allOk_disable',
-          record_data: false,
-        });
-
-      } else {
-        // ------------------------------------------------------------
-        // 入庫完成：material 狀態補完整，避免 Information 還顯示組裝已結束
-        // ------------------------------------------------------------
-        if (current_line === 'assemble') {
-          await updateMat({
-            id: current_material_id,
-            record_name: 'show1_ok',
-            record_data: 3,
-          });
-
-          await updateMat({
-            id: current_material_id,
-            record_name: 'show2_ok',
-            record_data: 12,
-          });
-
-          await updateMat({
-            id: current_material_id,
-            record_name: 'show3_ok',
-            record_data: 13,
-          });
-
-          await updateMat({
-            id: current_material_id,
-            record_name: 'whichStation',
-            record_data: 3,
-          });
-
-          await updateMat({
-            id: current_material_id,
-            record_name: 'isAssembleStationShow',
-            record_data: false,
-          });
-
-          await updateMat({
-            id: current_material_id,
-            record_name: 'isAssembleStation3TakeOk',
-            record_data: true,
-          });
-
-          await updateMat({
-            id: current_material_id,
-            record_name: 'isAllOk',
-            record_data: true,
-          });
-
-          await updateMat({
-            id: current_material_id,
-            record_name: 'allOk_qty',
-            //record_data: d2,
-            record_data: new_total,
-          });
-
-          await updateMat({
-            id: current_material_id,
-            record_name: 'total_allOk_qty',
-            record_data: new_total,
-          });
-
-          await updateMat({
-            id: current_material_id,
-            record_name: 'material_stockin_date',
-            record_data: formatDateTime(new Date()),
-          });
-        } else {
-          await updateMat({
-            id: current_material_id,
-            record_name: 'show2_ok',
-            record_data: 8,
-          });
-
-          await updateMat({
-            id: current_material_id,
-            record_name: 'show3_ok',
-            record_data: 8,
-          });
-        }
-
-        await updateAssem({
-          assemble_id: current_assemble_id,
-          record_name: 'input_allOk_disable',
-          record_data: true,
-        });
-
-        await updateAssem({
-          assemble_id: current_assemble_id,
-          record_name: 'isWarehouseStationShow',
-          record_data: false,
-        });
-
-        if (current_line === 'process') {
-          await updateAssem({
-            assemble_id: current_assemble_id,
-            record_name: 'isStockIn',
-            record_data: true,
-          });
-        }
-      }
-      //
-
-      successCount++;
-    }
-    // end for loop
-
-    if (successCount > 0) {
-      await updateAGV({
-        id: 1,
-        status: 0,
-        station: 3,
-      });
-    }
-
-    await delay(500);
-
-    selectedItems.value = [];
-    if (localStorage.getItem('selectedItems')) {
-      localStorage.removeItem('selectedItems');
-    }
-
-    history.value = false;
-    if (localStorage.getItem('history')) {
-      localStorage.removeItem('history');
-    }
-
-    // ✅ 關鍵：入庫後直接重抓，不靠前端手動 splice
-    await getWarehouseForAssembleByHistoryFun();
-
-    socket.value?.emit('warehouse-stock-in', {
-      reason: 'stockin',
-      source: 'WarehouseForAssemble',
-    })
-
-    showSnackbar('入庫登記完成!', 'green accent-3');
-  } catch (err) {
-    console.error('入庫流程發生例外：', err);
-    showSnackbar('入庫流程執行失敗，請稍後再試', 'red accent-2');
-  } finally {
-    setTimeout(() => {
-      warehouseAnimationVisible.value = false;
-    }, 800);
-  }
-};
-*/
-
 // 20260909版
 const onClickWarehouseIn = async () => {
 
-  updateAnimationPosition();
-
-  console.log("onClickWarehouseIn...");
+  //updateAnimationPosition();
+  //
+  //console.log("onClickWarehouseIn...");
+  // 20261127版, modify
+  if (isWarehouseSubmitting.value) return;
+  //
 
   const selectedIds =
     Array.isArray(selectedItems.value)
@@ -2045,7 +1631,7 @@ const onClickWarehouseIn = async () => {
   warehouseAnimationVisible.value = true;
 
   try {
-
+    /*
     let successCount = 0;
 
     for (const id of selectedIds) {
@@ -2061,6 +1647,21 @@ const onClickWarehouseIn = async () => {
 
       const row =
         warehouses.value[targetIndex];
+    */
+    // 20261127版, modify
+    updateAnimationPosition();
+    warehouseAnimationVisible.value = true;
+
+    // 清單可能在送出期間被 Socket 刷新，先保留本次選取的明細。
+    const selectedRows = selectedIds
+      .map((id) => warehouses.value.find((row) => row.index === id))
+      .filter(Boolean)
+      .map((row) => ({ ...row }));
+
+    let successCount = 0;
+
+    for (const row of selectedRows) {
+    //
 
       const current_material_id =
         row.id;
@@ -2211,7 +1812,7 @@ const onClickWarehouseIn = async () => {
       // ============================================================
       // 是否已全部完成入庫
       // ============================================================
-
+      /*
       const is_done =
         current_must_qty > 0
           ? (
@@ -2220,7 +1821,21 @@ const onClickWarehouseIn = async () => {
               current_must_qty
             )
           : false;
+      */
+      // 20261117版
+      // 20261117 FIX：區分訂單需求量與本次批次需求量
+      const orderRequiredQty = Number(row.req_qty) || 0;
 
+      const completionTarget =
+        current_line === 'assemble' && orderRequiredQty > 0
+          ? orderRequiredQty
+          : current_must_qty;
+
+      const is_done =
+        completionTarget > 0
+          ? new_total >= completionTarget
+          : false;
+      //
 
       console.log(
         '[Warehouse][20260909 qty]',
@@ -2333,11 +1948,9 @@ const onClickWarehouseIn = async () => {
           row.is_merged_shortage_order
           === true,
 
-
         is_order_level_warehouse:
           row.is_order_level_warehouse
           === true,
-
 
         group_material_ids:
           Array.isArray(
@@ -2347,7 +1960,6 @@ const onClickWarehouseIn = async () => {
             : [
                 current_material_id
               ],
-
 
         group_assemble_ids:
           Array.isArray(
@@ -2374,7 +1986,6 @@ const onClickWarehouseIn = async () => {
             productPayload,
         }
       );
-
 
       // ============================================================
       // 呼叫 createProduct / createProductP
@@ -2445,22 +2056,15 @@ const onClickWarehouseIn = async () => {
         continue;
       }
 
-
       // ============================================================
       // 加工線
       // 前端同步本次累計入庫量
       // ============================================================
 
       await updateAssem({
-
-        assemble_id:
-          current_assemble_id,
-
-        record_name:
-          'allOk_qty',
-
-        record_data:
-          new_total,
+        assemble_id: current_assemble_id,
+        record_name: 'allOk_qty',
+        record_data: new_total,
       });
 
 
@@ -2561,30 +2165,20 @@ const onClickWarehouseIn = async () => {
     }
     // end for
 
-
     // ============================================================
     // 有成功入庫至少一筆，
     // AGV 回到成品區 ready
     // ============================================================
 
     if (successCount > 0) {
-
       await updateAGV({
-
-        id:
-          1,
-
-        status:
-          0,
-
-        station:
-          3,
+        id: 1,
+        status: 0,
+        station: 3,
       });
     }
 
-
     await delay(500);
-
 
     // ============================================================
     // 清除選取狀態
@@ -2592,12 +2186,7 @@ const onClickWarehouseIn = async () => {
 
     selectedItems.value = [];
 
-    if (
-      localStorage.getItem(
-        'selectedItems'
-      )
-    ) {
-
+    if (localStorage.getItem('selectedItems')) {
       localStorage.removeItem(
         'selectedItems'
       );
@@ -2606,17 +2195,11 @@ const onClickWarehouseIn = async () => {
 
     history.value = false;
 
-    if (
-      localStorage.getItem(
-        'history'
-      )
-    ) {
-
+    if (localStorage.getItem('history')) {
       localStorage.removeItem(
         'history'
       );
     }
-
 
     // ============================================================
     // 入庫完成後重新抓 Warehouse
@@ -2625,7 +2208,6 @@ const onClickWarehouseIn = async () => {
 
     await getWarehouseForAssembleByHistoryFun();
 
-
     // ============================================================
     // 通知其他頁面刷新
     // ============================================================
@@ -2633,27 +2215,16 @@ const onClickWarehouseIn = async () => {
     socket.value?.emit(
       'warehouse-stock-in',
       {
-        reason:
-          'stockin',
-
-        source:
-          'WarehouseForAssemble',
+        reason: 'stockin',
+        source: 'WarehouseForAssemble',
       }
     );
 
-
-    showSnackbar(
-      '入庫登記完成!',
-      'green accent-3'
-    );
+    showSnackbar('入庫登記完成!', 'green accent-3');
 
   } catch (err) {
 
-    console.error(
-      '入庫流程發生例外：',
-      err
-    );
-
+    console.error('入庫流程發生例外：', err);
 
     console.error(
       '[Warehouse][stockin error detail]',
@@ -2688,26 +2259,13 @@ const onClickWarehouseIn = async () => {
 
         warehouseAnimationVisible.value =
           false;
-
+        isWarehouseSubmitting.value = false;      // 20261127版, add
       },
       800
     );
   }
 };
 //
-
-
-// 改變拖曳功能
-//const toggleDrag = () => {
-//  panel_flag.value = !panel_flag.value
-//}
-
-// 控制面板樣式，包括邊框顏色和層級 (z-index)
-//const panelStyle = computed(() => ({
-//  cursor: panel_flag.value ? 'move' : 'default',
-//  border: panel_flag.value ? '2px solid blue' : '2px solid transparent',
-//  zIndex: panel_flag.value ? 9999 : 1, // 當可拖曳時，將面板提升至最上層
-//}))
 
 const showSnackbar = (message, color) => {
   snackbar_info.value = message;
@@ -2771,43 +2329,6 @@ const clearArchiveSelected = () => {
   archiveSelected.value = [];
 };
 
-/*
-const confirmArchiveWarehouseOrders = async () => {
-  if (archiveSelected.value.length === 0) {
-    showSnackbar('請先選擇要封存的入庫歷史資料!', 'red accent-2');
-    return;
-  }
-
-  archiveLoading.value = true;
-
-  try {
-    const payload = {
-      rows: archiveSelected.value,
-      archived_by: currentUser.value?.emp_id || currentUser.value?.emp_name || 'system',
-    };
-
-    const res = await archiveWarehouseOrders(payload);
-
-    if (res && res.success === false) {
-      showSnackbar(res.error || '封存失敗', 'red accent-2');
-      return;
-    }
-
-    showSnackbar(`封存完成，批號：${res?.archive_batch_no || ''}`, 'green');
-
-    archiveDialog.value = false;
-    clearArchiveSelected();
-
-    await getWarehouseHistoryFun();
-
-  } catch (error) {
-    console.error('confirmArchiveWarehouseOrders ERROR:', error);
-    showSnackbar('封存失敗，請查看 console / 後端 log', 'red accent-2');
-  } finally {
-    archiveLoading.value = false;
-  }
-};
-*/
 const confirmArchiveWarehouseOrders = async () => {
   if (archiveSelected.value.length === 0) {
     showSnackbar('請先選擇要封存的已入庫即時資料!', 'red accent-2');
@@ -3128,16 +2649,7 @@ const getStockinCount = async () => {
     stockinCount.value = 0
   }
 }
-/*
-const onHandleWarehouseStockIn = async (payload) => {
-  console.log("[Warehouse refresh]", payload)
 
-  history.value = false
-
-  await delay(300)
-  await getWarehouseForAssembleByHistoryFun()
-}
-*/
 const onHandleWarehouseStockIn = async (payload) => {
   console.log("[Warehouse refresh]", payload)
 
@@ -3153,7 +2665,6 @@ const onHandleWarehouseStockIn = async (payload) => {
 </script>
 
 <style lang="scss" scoped>
-//@import url('https://fonts.googleapis.com/earlyaccess/cwtexyen.css');
 
 @import "../styles/variables.scss";
 
@@ -3230,10 +2741,6 @@ const onHandleWarehouseStockIn = async (payload) => {
   //right: 0;
   width: 200px;
 }
-
-//:deep(.v-data-table-footer__items-per-page) {
-//  display: none;
-//}
 
 :deep(.v-table .v-table__wrapper table thead tr th) {
   height: 46px;
@@ -3516,11 +3023,11 @@ p {
 
 :deep(.v-date-picker-month__weekday) {
   font-weight: bold;
-  visibility: hidden; /* 隱藏原始內容，但保留空間 */
-  position: relative; /* 必須為 ::after 提供相對定位 */
+  visibility: hidden;   // 隱藏原始內容，但保留空間
+  position: relative;   // 必須為 ::after 提供相對定位
 }
 
-/* 添加新的中文字符 */
+// 添加新的中文字符
 :deep(.v-date-picker-month__weekday:nth-child(1))::after {
   content: '日';
   visibility: visible;
@@ -3530,6 +3037,7 @@ p {
   right: 0;
   text-align: center;
 }
+
 :deep(.v-date-picker-month__weekday:nth-child(2))::after {
   content: '一';
   visibility: visible;
@@ -3539,6 +3047,7 @@ p {
   right: 0;
   text-align: center;
 }
+
 :deep(.v-date-picker-month__weekday:nth-child(3))::after {
   content: '二';
   visibility: visible;
@@ -3548,6 +3057,7 @@ p {
   right: 0;
   text-align: center;
 }
+
 :deep(.v-date-picker-month__weekday:nth-child(4))::after {
   content: '三';
   visibility: visible;
@@ -3557,6 +3067,7 @@ p {
   right: 0;
   text-align: center;
 }
+
 :deep(.v-date-picker-month__weekday:nth-child(5))::after {
   content: '四';
   visibility: visible;
@@ -3566,6 +3077,7 @@ p {
   right: 0;
   text-align: center;
 }
+
 :deep(.v-date-picker-month__weekday:nth-child(6))::after {
   content: '五';
   visibility: visible;
@@ -3630,20 +3142,9 @@ p {
   color: #F44336;
 }
 
-/*
-:deep(i.mdi-barcode) {
-  color: #000000;
-  font-weight: 600;
-  font-size: 36px;
-  position: relative;
-  left: 15px;
-}
-*/
-
-//.v-input--horizontal .v-input__prepend {
 .custom-bordered-row {
-  border: 2px solid #0D47A1; /* 設定邊框寬度與顏色 */
-  border-radius: 8px;        /* 可選: 為邊框添加圓角 */
+  border: 2px solid #0D47A1;  // 設定邊框寬度與顏色
+  border-radius: 8px;             // 可選: 為邊框添加圓角
   padding: 16px;
 }
 
@@ -3751,17 +3252,10 @@ p {
   flex-direction: column;
 }
 
-//.warehouse-history-card-text {
-//  flex: 1;
-//  overflow: hidden;
-//  padding-bottom: 0;
-//}
-
 .warehouse-top-title {
   font-weight: 700;
   padding: 16px;
   padding-bottom: 0px;
-  //padding-top: 0px;
 }
 
 .warehouse-title-text {
@@ -3790,31 +3284,14 @@ p {
   align-items: center;
 }
 
-//===
-//.warehouse-history-table-wrap {
-//  width: 100%;
-//  max-width: 100%;
-//  overflow-x: auto !important;
-//}
-
-//.warehouse-history-table {
-//  min-width: 1300px;
-//}
-
-//.warehouse-history-table :deep(.v-table__wrapper) {
-//  overflow-x: auto !important;
-//}
-
 .warehouse-history-table :deep(table) {
   min-width: 1300px !important;
   table-layout: fixed !important;
 }
-//===
+
 :deep(.warehouse-history-table .v-table__wrapper > table > thead > tr > th.v-data-table__th) {
   background-color: #85aef2;
 }
-
-//&&
 
 .warehouse-svg {
   width: 300px;
@@ -3851,7 +3328,7 @@ p {
   overflow: visible;
 }
 
-/* 淡入淡出 */
+// 淡入淡出
 .warehouse-fade-enter-active {
   transition: opacity 0.8s ease, transform 0.8s ease;
 }
@@ -3888,33 +3365,23 @@ p {
 
 .warehouse-svg-wrapper {
   position: absolute;
-
   margin-left: -280px;
-
   top: 50%;
-
   transform: translateY(-50%);
-
   width: 300px;
-
   height: 80px;
-
   pointer-events: none;
-
   z-index: 10;
-
   overflow: visible;
 }
 
 .warehouse-svg {
   width: 300px;
-
   height: 80px;
-
   display: block;
 }
 
-/* 淡入淡出 */
+// 淡入淡出
 
 .warehouse-fade-enter-active {
   transition:
@@ -3973,25 +3440,6 @@ p {
   padding-top: 0;
   padding-bottom: 0;
 }
-//
-/*
-.warehouse-barcode-field :deep(.v-field__prepend-inner) {
-  padding-inline-start: 8px !important;
-  padding-inline-end: 4px !important;
-  align-items: center !important;
-}
-
-.warehouse-barcode-field :deep(.mdi-barcode) {
-  font-size: 22px !important;
-  position: static !important;
-  left: auto !important;
-  color: #000 !important;
-}
-
-.warehouse-barcode-field :deep(.v-field__input) {
-  padding-inline-start: 4px !important;
-}
-*/
 
 .history-table {
   overflow-x: hidden;
@@ -4007,17 +3455,6 @@ p {
   overflow-x: hidden;
 }
 
-//.warehouse-history-table-wrap {
-//  width: 100%;
-//  max-width: 100%;
-//  overflow-x: hidden;
-//}
-
-//.warehouse-history-table :deep(.v-table__wrapper) {
-//  overflow-x: hidden !important;
-//}
-
-//==
 .warehouse-history-table-wrap {
   width: 100%;
   max-width: 100%;

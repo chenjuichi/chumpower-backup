@@ -2487,3 +2487,618 @@
 2026-09-15 12:35:09 | ONLINE=false | VUE_IN   | get-assemble-scheduling-dialog-locks
 連線失敗: read ECONNRESET, mode: false, RUN_MODE: false
 連線失敗: connect ECONNREFUSED 192.168.32.50:6600, mode: false, RUN_MODE: false
+2026-09-16 10:06:18 | ONLINE=false | SYSTEM   | SERVICE_START | PORT=6500 RUN_MODE=false MOVE_MODE=true
+2026-09-16 10:06:18 | ONLINE=false | SYSTEM   | KUKA_CONNECTED | IP=192.168.32.50 PORT=6600
+2026-09-16 11:38:31 | ONLINE=false | VUE_IN   | triggerLogout
+2026-09-16 11:39:14 | ONLINE=false | VUE_IN   | station2_call
+2026-09-16 11:39:27 | ONLINE=false | VUE_IN   | assemble-delivered-callAGV
+2026-09-17 13:38:53 | ONLINE=false | SYSTEM   | SERVICE_START | PORT=6500 RUN_MODE=false MOVE_MODE=true
+2026-09-17 13:38:53 | ONLINE=false | SYSTEM   | KUKA_CONNECTED | IP=192.168.32.50 PORT=6600
+連線失敗: read ECONNRESET, mode: false, RUN_MODE: false
+2026-09-18 09:54:38 | ONLINE=false | SYSTEM   | SERVICE_START | PORT=6500 RUN_MODE=false MOVE_MODE=true
+2026-09-18 09:54:38 | ONLINE=false | SYSTEM   | KUKA_CONNECTED | IP=192.168.32.50 PORT=6600
+2026-09-18 11:16:55 | ONLINE=false | VUE_IN   | get-assemble-scheduling-dialog-locks
+2026-09-18 13:04:26 | ONLINE=false | VUE_IN   | triggerLogout
+2026-09-18 13:18:50 | ONLINE=false | VUE_IN   | get-assemble-scheduling-dialog-locks
+2026-09-18 15:42:55 | ONLINE=false | VUE_IN   | get-assemble-scheduling-dialog-locks
+2026-09-18 15:44:33 | ONLINE=false | VUE_IN   | assemble-scheduling-dialog-lock
+2026-09-18 15:44:42 | ONLINE=false | VUE_IN   | assemble-scheduling-dialog-unlock
+2026-09-18 17:28:15 | ONLINE=false | VUE_IN   | get-assemble-scheduling-dialog-locks
+2026-09-18 17:28:27 | ONLINE=false | VUE_IN   | assemble-scheduling-dialog-lock
+2026-09-18 17:28:37 | ONLINE=false | VUE_IN   | assemble-batch-released2
+2026-09-18 17:28:37 | ONLINE=false | VUE_IN   | assemble-schedule-updated
+2026-09-18 17:28:37 | ONLINE=false | VUE_IN   | assemble-scheduling-dialog-unlock
+2026-09-18 17:28:37 | ONLINE=false | VUE_IN   | schedule_mode-ok
+2026-09-18 17:28:50 | ONLINE=false | VUE_IN   | assemble-scheduling-dialog-lock
+2026-09-18 17:34:59 | ONLINE=false | VUE_IN   | assemble-scheduling-dialog-unlock
+2026-09-18 17:35:06 | ONLINE=false | VUE_IN   | get-assemble-scheduling-dialog-locks
+2026-09-18 17:35:14 | ONLINE=false | VUE_IN   | assemble-scheduling-dialog-lock
+2026-09-18 17:35:44 | ONLINE=false | VUE_IN   | assemble-batch-released2
+2026-09-18 17:35:45 | ONLINE=false | VUE_IN   | assemble-schedule-updated
+2026-09-18 17:35:45 | ONLINE=false | VUE_IN   | assemble-scheduling-dialog-unlock
+2026-09-18 17:35:45 | ONLINE=false | VUE_IN   | schedule_mode-ok
+2026-09-18 17:37:18 | ONLINE=false | VUE_IN   | get-assemble-scheduling-dialog-locks
+2026-09-18 17:40:21 | ONLINE=false | VUE_IN   | get-assemble-scheduling-dialog-locks
+連線失敗: read ECONNRESET, mode: false, RUN_MODE: false
+連線失敗: connect ECONNREFUSED 192.168.32.50:6600, mode: false, RUN_MODE: false
+2026-09-21 10:14:02 | ONLINE=false | SYSTEM   | SERVICE_START | PORT=6500 RUN_MODE=false MOVE_MODE=true
+2026-09-21 10:14:03 | ONLINE=false | SYSTEM   | KUKA_CONNECTED | IP=192.168.32.50 PORT=6600
+2026-09-21 10:33:43 | ONLINE=false | VUE_IN   | get-assemble-scheduling-dialog-locks
+2026-09-21 10:34:04 | ONLINE=false | VUE_IN   | assemble-scheduling-dialog-lock
+2026-09-21 10:34:26 | ONLINE=false | VUE_IN   | assemble-batch-released2
+2026-09-21 10:34:26 | ONLINE=false | VUE_IN   | assemble-schedule-updated
+2026-09-21 10:34:27 | ONLINE=false | VUE_IN   | assemble-scheduling-dialog-unlock
+2026-09-21 10:34:27 | ONLINE=false | VUE_IN   | schedule_mode-ok
+2026-09-21 10:34:31 | ONLINE=false | VUE_IN   | assemble-scheduling-dialog-lock
+2026-09-21 10:35:39 | ONLINE=false | VUE_IN   | assemble-scheduling-dialog-unlock
+2026-09-21 11:27:42 | ONLINE=false | VUE_IN   | assemble-scheduling-dialog-lock
+2026-09-21 11:34:05 | ONLINE=false | VUE_IN   | get-assemble-scheduling-dialog-locks
+2026-09-21 11:34:15 | ONLINE=false | VUE_IN   | assemble-scheduling-dialog-lock
+2026-09-21 11:36:08 | ONLINE=false | VUE_IN   | assemble-batch-released2
+2026-09-21 11:36:09 | ONLINE=false | VUE_IN   | assemble-schedule-updated
+2026-09-21 11:36:09 | ONLINE=false | VUE_IN   | assemble-scheduling-dialog-unlock
+2026-09-21 11:36:09 | ONLINE=false | VUE_IN   | schedule_mode-ok
+2026-09-21 11:36:20 | ONLINE=false | VUE_IN   | assemble-started
+2026-09-21 11:36:20 | ONLINE=false | VUE_IN   | icon-disable
+2026-09-21 11:36:21 | ONLINE=false | VUE_IN   | assemble-started
+2026-09-21 11:36:21 | ONLINE=false | VUE_IN   | icon-disable
+2026-09-21 11:36:51 | ONLINE=false | VUE_IN   | assemble-batch-released2
+2026-09-21 11:36:58 | ONLINE=false | VUE_IN   | assemble-batch-released2
+2026-09-21 11:36:58 | ONLINE=false | VUE_IN   | assemble-batch-released
+2026-09-21 11:37:04 | ONLINE=false | VUE_IN   | get-assemble-scheduling-dialog-locks
+2026-09-21 11:37:20 | ONLINE=false | VUE_IN   | assemble-started
+2026-09-21 11:37:20 | ONLINE=false | VUE_IN   | icon-disable
+2026-09-21 11:37:21 | ONLINE=false | VUE_IN   | assemble-started
+2026-09-21 11:37:21 | ONLINE=false | VUE_IN   | icon-disable
+2026-09-21 11:37:47 | ONLINE=false | VUE_IN   | assemble-batch-released2
+2026-09-21 11:37:54 | ONLINE=false | VUE_IN   | assemble-batch-released2
+2026-09-21 11:38:01 | ONLINE=false | VUE_IN   | get-assemble-scheduling-dialog-locks
+2026-09-21 11:38:11 | ONLINE=false | VUE_IN   | assemble-started
+2026-09-21 11:38:11 | ONLINE=false | VUE_IN   | icon-disable
+2026-09-21 11:38:29 | ONLINE=false | VUE_IN   | assemble-batch-released2
+2026-09-21 11:38:29 | ONLINE=false | VUE_IN   | assemble-batch-released
+2026-09-21 11:38:35 | ONLINE=false | VUE_IN   | get-assemble-scheduling-dialog-locks
+2026-09-21 11:38:42 | ONLINE=false | VUE_IN   | assemble-started
+2026-09-21 11:38:42 | ONLINE=false | VUE_IN   | icon-disable
+2026-09-21 11:39:00 | ONLINE=false | VUE_IN   | assemble-batch-released2
+2026-09-21 11:39:12 | ONLINE=false | VUE_IN   | station2_call
+2026-09-21 11:39:26 | ONLINE=false | VUE_IN   | assemble-delivered-callAGV
+2026-09-21 11:39:46 | ONLINE=false | VUE_IN   | warehouse-stock-in
+2026-09-22 21:08:02 | ONLINE=false | SYSTEM   | SERVICE_START | PORT=6500 RUN_MODE=false MOVE_MODE=true
+2026-09-22 21:08:02 | ONLINE=false | SYSTEM   | KUKA_CONNECTED | IP=192.168.0.13 PORT=6600
+2026-09-23 10:15:34 | ONLINE=false | SYSTEM   | SERVICE_START | PORT=6500 RUN_MODE=false MOVE_MODE=true
+2026-09-23 10:15:34 | ONLINE=false | SYSTEM   | KUKA_CONNECTED | IP=192.168.32.50 PORT=6600
+2026-09-23 13:52:02 | ONLINE=false | SYSTEM   | SERVICE_START | PORT=6500 RUN_MODE=false MOVE_MODE=true
+2026-09-23 13:52:02 | ONLINE=false | SYSTEM   | KUKA_CONNECTED | IP=192.168.32.50 PORT=6600
+2026-09-23 13:53:20 | ONLINE=false | SYSTEM   | SERVICE_START | PORT=6500 RUN_MODE=false MOVE_MODE=true
+2026-09-23 13:53:20 | ONLINE=false | SYSTEM   | KUKA_CONNECTED | IP=192.168.32.50 PORT=6600
+2026-09-23 13:59:18 | ONLINE=false | SYSTEM   | SERVICE_START | PORT=6500 RUN_MODE=false MOVE_MODE=true
+2026-09-23 13:59:18 | ONLINE=false | SYSTEM   | KUKA_CONNECTED | IP=192.168.32.50 PORT=6600
+2026-09-23 14:00:53 | ONLINE=false | SYSTEM   | SERVICE_START | PORT=6500 RUN_MODE=false MOVE_MODE=true
+2026-09-23 14:00:53 | ONLINE=false | SYSTEM   | KUKA_CONNECTED | IP=192.168.32.50 PORT=6600
+2026-09-23 14:02:54 | ONLINE=false | SYSTEM   | SERVICE_START | PORT=6500 RUN_MODE=false MOVE_MODE=true
+2026-09-23 14:02:54 | ONLINE=false | SYSTEM   | KUKA_CONNECTED | IP=192.168.32.50 PORT=6600
+連線失敗: read ECONNRESET, mode: false, RUN_MODE: false
+2026-09-23 14:49:43 | ONLINE=false | SYSTEM   | KUKA_CONNECTED | IP=192.168.32.50 PORT=6600
+2026-09-23 14:52:02 | ONLINE=false | SYSTEM   | SERVICE_START | PORT=6500 RUN_MODE=false MOVE_MODE=true
+2026-09-23 14:52:02 | ONLINE=false | SYSTEM   | KUKA_CONNECTED | IP=192.168.32.50 PORT=6600
+2026-09-23 14:52:59 | ONLINE=false | VUE_IN   | agent-question
+2026-09-23 14:56:11 | ONLINE=false | SYSTEM   | SERVICE_START | PORT=6500 RUN_MODE=false MOVE_MODE=true
+2026-09-23 14:56:11 | ONLINE=false | SYSTEM   | KUKA_CONNECTED | IP=192.168.32.50 PORT=6600
+2026-09-23 14:56:31 | ONLINE=false | SYSTEM   | SERVICE_START | PORT=6500 RUN_MODE=false MOVE_MODE=true
+2026-09-23 14:56:31 | ONLINE=false | SYSTEM   | KUKA_CONNECTED | IP=192.168.32.50 PORT=6600
+2026-09-23 14:56:37 | ONLINE=false | SYSTEM   | SERVICE_START | PORT=6500 RUN_MODE=false MOVE_MODE=true
+2026-09-23 14:56:37 | ONLINE=false | SYSTEM   | KUKA_CONNECTED | IP=192.168.32.50 PORT=6600
+2026-09-23 14:57:25 | ONLINE=false | VUE_IN   | agent-question
+2026-09-23 14:58:19 | ONLINE=false | VUE_IN   | agent-question
+2026-09-23 14:59:41 | ONLINE=false | VUE_IN   | agent-question
+2026-09-23 15:05:01 | ONLINE=false | VUE_IN   | agent-question
+連線失敗: read ECONNRESET, mode: false, RUN_MODE: false
+連線失敗: connect ECONNREFUSED 192.168.32.50:6600, mode: false, RUN_MODE: false
+連線失敗: connect ECONNABORTED 192.168.32.50:6600, mode: false, RUN_MODE: false
+連線失敗: connect ENETUNREACH 192.168.32.50:6600, mode: false, RUN_MODE: false
+連線失敗: connect ECONNREFUSED 192.168.32.50:6600, mode: false, RUN_MODE: false
+2026-09-24 10:29:44 | ONLINE=false | SYSTEM   | KUKA_CONNECTED | IP=192.168.32.50 PORT=6600
+2026-09-24 10:33:11 | ONLINE=false | SYSTEM   | SERVICE_START | PORT=6500 RUN_MODE=false MOVE_MODE=true
+2026-09-24 10:33:11 | ONLINE=false | SYSTEM   | KUKA_CONNECTED | IP=192.168.32.50 PORT=6600
+2026-09-24 10:50:53 | ONLINE=false | VUE_IN   | agent-question
+2026-09-24 11:00:09 | ONLINE=false | VUE_IN   | agent-question
+2026-09-24 11:46:08 | ONLINE=false | VUE_IN   | agent-question
+2026-09-24 11:50:40 | ONLINE=false | SYSTEM   | SERVICE_START | PORT=6500 RUN_MODE=false MOVE_MODE=true
+2026-09-24 11:50:40 | ONLINE=false | SYSTEM   | KUKA_CONNECTED | IP=192.168.32.50 PORT=6600
+2026-09-24 11:51:18 | ONLINE=false | VUE_IN   | agent-question
+2026-09-24 20:58:02 | ONLINE=false | SYSTEM   | SERVICE_START | PORT=6500 RUN_MODE=false MOVE_MODE=true
+連線失敗: connect ETIMEDOUT 192.168.32.50:6600, mode: false, RUN_MODE: false
+2026-09-24 20:58:41 | ONLINE=false | SYSTEM   | SERVICE_START | PORT=6500 RUN_MODE=false MOVE_MODE=true
+2026-09-24 20:58:41 | ONLINE=false | SYSTEM   | KUKA_CONNECTED | IP=192.168.0.13 PORT=6600
+2026-09-27 21:00:43 | ONLINE=false | SYSTEM   | SERVICE_START | PORT=6500 RUN_MODE=false MOVE_MODE=true
+連線失敗: connect ETIMEDOUT 192.168.0.13:6600, mode: false, RUN_MODE: false
+2026-09-29 21:56:51 | ONLINE=false | SYSTEM   | SERVICE_START | PORT=6500 RUN_MODE=false MOVE_MODE=true
+連線失敗: connect ETIMEDOUT 192.168.0.13:6600, mode: false, RUN_MODE: false
+2026-09-29 22:02:04 | ONLINE=false | SYSTEM   | SERVICE_START | PORT=6500 RUN_MODE=false MOVE_MODE=true
+2026-09-29 22:02:04 | ONLINE=false | SYSTEM   | KUKA_CONNECTED | IP=192.168.0.16 PORT=6600
+連線失敗: read ECONNRESET, mode: false, RUN_MODE: false
+連線失敗: connect ECONNREFUSED 192.168.0.16:6600, mode: false, RUN_MODE: false
+2026-09-30 09:21:09 | ONLINE=false | SYSTEM   | SERVICE_START | PORT=6500 RUN_MODE=false MOVE_MODE=true
+2026-09-30 09:21:09 | ONLINE=false | SYSTEM   | KUKA_CONNECTED | IP=192.168.32.50 PORT=6600
+2026-09-30 09:56:16 | ONLINE=false | VUE_IN   | agent-question
+2026-09-30 10:03:00 | ONLINE=false | VUE_IN   | agent-question
+2026-09-30 10:12:35 | ONLINE=false | VUE_IN   | agent-question
+連線失敗: read ECONNRESET, mode: false, RUN_MODE: false
+2026-09-30 10:31:51 | ONLINE=false | SYSTEM   | KUKA_CONNECTED | IP=192.168.32.50 PORT=6600
+2026-09-30 10:52:08 | ONLINE=false | VUE_IN   | agent-question
+2026-09-30 10:59:43 | ONLINE=false | VUE_IN   | agent-question
+2026-09-30 11:08:09 | ONLINE=false | VUE_IN   | agent-question
+2026-09-30 11:09:22 | ONLINE=false | VUE_IN   | agent-question
+2026-09-30 11:10:43 | ONLINE=false | VUE_IN   | agent-question
+2026-09-30 11:11:09 | ONLINE=false | VUE_IN   | agent-question
+2026-09-30 11:12:15 | ONLINE=false | VUE_IN   | agent-question
+2026-09-30 11:17:22 | ONLINE=false | VUE_IN   | agent-question
+2026-09-30 11:17:54 | ONLINE=false | VUE_IN   | agent-question
+2026-09-30 11:27:38 | ONLINE=false | VUE_IN   | agent-question
+2026-09-30 11:31:16 | ONLINE=false | VUE_IN   | agent-question
+2026-09-30 11:36:06 | ONLINE=false | VUE_IN   | agent-question
+2026-09-30 11:36:55 | ONLINE=false | VUE_IN   | agent-question
+2026-09-30 11:40:56 | ONLINE=false | VUE_IN   | agent-question
+2026-09-30 11:43:12 | ONLINE=false | VUE_IN   | agent-question
+2026-09-30 13:18:29 | ONLINE=false | VUE_IN   | agent-question
+2026-09-30 13:23:55 | ONLINE=false | VUE_IN   | agent-question
+2026-09-30 14:09:22 | ONLINE=false | VUE_IN   | agent-question
+2026-09-30 14:10:40 | ONLINE=false | VUE_IN   | agent-question
+連線失敗: read ECONNRESET, mode: false, RUN_MODE: false
+2026-09-30 14:34:54 | ONLINE=false | SYSTEM   | KUKA_CONNECTED | IP=192.168.32.50 PORT=6600
+連線失敗: read ECONNRESET, mode: false, RUN_MODE: false
+2026-10-01 10:10:19 | ONLINE=false | SYSTEM   | SERVICE_START | PORT=6500 RUN_MODE=false MOVE_MODE=true
+2026-10-01 10:10:19 | ONLINE=false | SYSTEM   | KUKA_CONNECTED | IP=192.168.32.50 PORT=6600
+連線失敗: read ECONNRESET, mode: false, RUN_MODE: false
+連線失敗: connect ETIMEDOUT 192.168.32.50:6600, mode: false, RUN_MODE: false
+2026-10-08 11:09:55 | ONLINE=false | SYSTEM   | SERVICE_START | PORT=6500 RUN_MODE=false MOVE_MODE=true
+2026-10-08 11:09:55 | ONLINE=false | SYSTEM   | KUKA_CONNECTED | IP=192.168.32.50 PORT=6600
+2026-10-08 11:28:05 | ONLINE=false | VUE_IN   | triggerLogout
+2026-10-08 11:28:11 | ONLINE=false | VUE_IN   | get-assemble-scheduling-dialog-locks
+連線失敗: read ECONNRESET, mode: false, RUN_MODE: false
+2026-10-08 16:13:25 | ONLINE=false | SYSTEM   | KUKA_CONNECTED | IP=192.168.32.50 PORT=6600
+2026-10-12 10:34:56 | ONLINE=false | SYSTEM   | SERVICE_START | PORT=6500 RUN_MODE=false MOVE_MODE=true
+2026-10-12 10:34:57 | ONLINE=false | SYSTEM   | KUKA_CONNECTED | IP=192.168.32.50 PORT=6600
+連線失敗: read ECONNRESET, mode: false, RUN_MODE: false
+2026-10-13 10:06:35 | ONLINE=false | SYSTEM   | SERVICE_START | PORT=6500 RUN_MODE=false MOVE_MODE=true
+2026-10-13 10:06:35 | ONLINE=false | SYSTEM   | KUKA_CONNECTED | IP=192.168.32.50 PORT=6600
+2026-10-15 17:08:41 | ONLINE=false | SYSTEM   | SERVICE_START | PORT=6500 RUN_MODE=false MOVE_MODE=true
+2026-10-15 17:08:41 | ONLINE=false | SYSTEM   | KUKA_CONNECTED | IP=192.168.32.50 PORT=6600
+2026-10-16 13:09:35 | ONLINE=false | SYSTEM   | SERVICE_START | PORT=6500 RUN_MODE=false MOVE_MODE=true
+2026-10-16 13:09:35 | ONLINE=false | SYSTEM   | KUKA_CONNECTED | IP=192.168.32.50 PORT=6600
+2026-10-16 13:13:52 | ONLINE=false | VUE_IN   | agent-question
+連線失敗: read ECONNRESET, mode: false, RUN_MODE: false
+連線失敗: connect ECONNREFUSED 192.168.32.50:6600, mode: false, RUN_MODE: false
+2026-10-18 21:21:07 | ONLINE=false | SYSTEM   | SERVICE_START | PORT=6500 RUN_MODE=false MOVE_MODE=true
+2026-10-18 21:21:07 | ONLINE=false | SYSTEM   | KUKA_CONNECTED | IP=192.168.0.16 PORT=6600
+2026-10-18 21:55:43 | ONLINE=false | VUE_IN   | agent-question
+2026-10-19 10:21:53 | ONLINE=false | SYSTEM   | SERVICE_START | PORT=6500 RUN_MODE=false MOVE_MODE=true
+2026-10-19 10:21:53 | ONLINE=false | SYSTEM   | KUKA_CONNECTED | IP=192.168.32.50 PORT=6600
+2026-10-19 14:05:18 | ONLINE=false | VUE_IN   | agent-question
+2026-10-19 14:41:39 | ONLINE=false | VUE_IN   | agent-question
+2026-10-19 15:00:37 | ONLINE=false | VUE_IN   | agent-question
+2026-10-21 11:10:02 | ONLINE=false | SYSTEM   | SERVICE_START | PORT=6500 RUN_MODE=false MOVE_MODE=true
+2026-10-21 11:10:02 | ONLINE=false | SYSTEM   | KUKA_CONNECTED | IP=192.168.32.50 PORT=6600
+2026-10-21 15:35:52 | ONLINE=false | VUE_IN   | agent-question
+2026-10-21 15:37:02 | ONLINE=false | VUE_IN   | agent-question
+2026-10-21 15:38:36 | ONLINE=false | VUE_IN   | agent-question
+2026-10-21 15:39:34 | ONLINE=false | VUE_IN   | agent-question
+2026-10-21 15:41:11 | ONLINE=false | VUE_IN   | agent-question
+2026-10-21 15:42:21 | ONLINE=false | VUE_IN   | agent-question
+2026-10-21 15:44:07 | ONLINE=false | VUE_IN   | agent-question
+2026-10-21 15:49:03 | ONLINE=false | VUE_IN   | agent-question
+2026-10-21 15:50:48 | ONLINE=false | VUE_IN   | agent-question
+2026-10-21 16:05:07 | ONLINE=false | VUE_IN   | agent-question
+2026-10-21 16:05:34 | ONLINE=false | VUE_IN   | agent-question
+2026-10-21 16:06:30 | ONLINE=false | VUE_IN   | agent-question
+2026-10-21 16:36:12 | ONLINE=false | VUE_IN   | agent-question
+2026-10-21 16:37:35 | ONLINE=false | VUE_IN   | agent-question
+2026-10-21 16:44:04 | ONLINE=false | VUE_IN   | agent-question
+2026-10-21 17:05:30 | ONLINE=false | VUE_IN   | triggerLogout
+2026-10-21 17:06:15 | ONLINE=false | VUE_IN   | get-assemble-scheduling-dialog-locks
+2026-10-21 17:09:05 | ONLINE=false | VUE_IN   | get-assemble-scheduling-dialog-locks
+2026-10-21 17:09:17 | ONLINE=false | VUE_IN   | get-assemble-scheduling-dialog-locks
+2026-10-22 10:45:28 | ONLINE=false | SYSTEM   | SERVICE_START | PORT=6500 RUN_MODE=false MOVE_MODE=true
+2026-10-22 10:45:28 | ONLINE=false | SYSTEM   | KUKA_CONNECTED | IP=192.168.32.50 PORT=6600
+2026-10-22 15:44:16 | ONLINE=false | VUE_IN   | agent-question
+2026-10-23 10:29:21 | ONLINE=false | SYSTEM   | SERVICE_START | PORT=6500 RUN_MODE=false MOVE_MODE=true
+2026-10-23 10:29:21 | ONLINE=false | SYSTEM   | KUKA_CONNECTED | IP=192.168.0.16 PORT=6600
+2026-10-23 10:34:02 | ONLINE=false | VUE_IN   | triggerLogout
+連線失敗: read ECONNRESET, mode: false, RUN_MODE: false
+連線失敗: connect ETIMEDOUT 192.168.0.16:6600, mode: false, RUN_MODE: false
+2026-10-23 17:35:16 | ONLINE=false | SYSTEM   | SERVICE_START | PORT=6500 RUN_MODE=false MOVE_MODE=true
+2026-10-23 17:35:16 | ONLINE=false | SYSTEM   | KUKA_CONNECTED | IP=192.168.0.15 PORT=6600
+連線失敗: read ECONNRESET, mode: false, RUN_MODE: false
+連線失敗: connect ETIMEDOUT 192.168.0.15:6600, mode: false, RUN_MODE: false
+2026-10-27 09:51:33 | ONLINE=false | SYSTEM   | SERVICE_START | PORT=6500 RUN_MODE=false MOVE_MODE=true
+2026-10-27 09:51:33 | ONLINE=false | SYSTEM   | KUKA_CONNECTED | IP=192.168.32.50 PORT=6600
+連線失敗: read ECONNRESET, mode: false, RUN_MODE: false
+連線失敗: connect ECONNREFUSED 192.168.32.50:6600, mode: false, RUN_MODE: false
+2026-10-28 16:07:33 | ONLINE=false | SYSTEM   | SERVICE_START | PORT=6500 RUN_MODE=false MOVE_MODE=true
+2026-10-28 16:07:33 | ONLINE=false | SYSTEM   | KUKA_CONNECTED | IP=192.168.32.50 PORT=6600
+2026-10-29 09:30:00 | ONLINE=false | SYSTEM   | SERVICE_START | PORT=6500 RUN_MODE=false MOVE_MODE=true
+2026-10-29 09:30:00 | ONLINE=false | SYSTEM   | KUKA_CONNECTED | IP=192.168.32.50 PORT=6600
+連線失敗: read ECONNRESET, mode: false, RUN_MODE: false
+連線失敗: connect ETIMEDOUT 192.168.32.50:6600, mode: false, RUN_MODE: false
+2026-10-29 20:10:18 | ONLINE=false | SYSTEM   | SERVICE_START | PORT=6500 RUN_MODE=false MOVE_MODE=true
+2026-10-29 20:10:18 | ONLINE=false | SYSTEM   | KUKA_CONNECTED | IP=192.168.0.15 PORT=6600
+連線失敗: read ECONNRESET, mode: false, RUN_MODE: false
+連線失敗: connect ETIMEDOUT 192.168.0.15:6600, mode: false, RUN_MODE: false
+2026-10-30 09:11:48 | ONLINE=false | SYSTEM   | SERVICE_START | PORT=6500 RUN_MODE=false MOVE_MODE=true
+2026-10-30 09:11:48 | ONLINE=false | SYSTEM   | KUKA_CONNECTED | IP=192.168.32.50 PORT=6600
+2026-10-31 09:59:44 | ONLINE=false | SYSTEM   | SERVICE_START | PORT=6500 RUN_MODE=false MOVE_MODE=true
+2026-10-31 09:59:44 | ONLINE=false | SYSTEM   | KUKA_CONNECTED | IP=192.168.0.15 PORT=6600
+2026-10-31 11:23:18 | ONLINE=false | VUE_IN   | triggerLogout
+2026-10-31 14:20:04 | ONLINE=false | VUE_IN   | triggerLogout
+2026-11-02 09:31:48 | ONLINE=false | SYSTEM   | SERVICE_START | PORT=6500 RUN_MODE=false MOVE_MODE=true
+2026-11-02 09:31:48 | ONLINE=false | SYSTEM   | KUKA_CONNECTED | IP=192.168.32.50 PORT=6600
+連線失敗: read ECONNRESET, mode: false, RUN_MODE: false
+連線失敗: connect ECONNREFUSED 192.168.32.50:6600, mode: false, RUN_MODE: false
+2026-11-03 09:11:28 | ONLINE=false | SYSTEM   | SERVICE_START | PORT=6500 RUN_MODE=false MOVE_MODE=true
+2026-11-03 09:11:28 | ONLINE=false | SYSTEM   | KUKA_CONNECTED | IP=192.168.32.50 PORT=6600
+連線失敗: read ECONNRESET, mode: false, RUN_MODE: false
+連線失敗: connect ECONNREFUSED 192.168.32.50:6600, mode: false, RUN_MODE: false
+2026-11-04 09:13:05 | ONLINE=false | SYSTEM   | SERVICE_START | PORT=6500 RUN_MODE=false MOVE_MODE=true
+2026-11-04 09:13:05 | ONLINE=false | SYSTEM   | KUKA_CONNECTED | IP=192.168.32.50 PORT=6600
+2026-11-05 09:19:28 | ONLINE=false | SYSTEM   | SERVICE_START | PORT=6500 RUN_MODE=false MOVE_MODE=true
+2026-11-05 09:19:28 | ONLINE=false | SYSTEM   | KUKA_CONNECTED | IP=192.168.32.50 PORT=6600
+連線失敗: read ECONNRESET, mode: false, RUN_MODE: false
+連線失敗: connect ETIMEDOUT 192.168.32.50:6600, mode: false, RUN_MODE: false
+2026-11-06 14:09:00 | ONLINE=false | SYSTEM   | SERVICE_START | PORT=6500 RUN_MODE=false MOVE_MODE=true
+2026-11-06 14:09:01 | ONLINE=false | SYSTEM   | KUKA_CONNECTED | IP=192.168.32.50 PORT=6600
+2026-11-06 19:57:25 | ONLINE=false | SYSTEM   | SERVICE_START | PORT=6500 RUN_MODE=false MOVE_MODE=true
+連線失敗: connect ETIMEDOUT 192.168.32.50:6600, mode: false, RUN_MODE: false
+2026-11-06 21:51:04 | ONLINE=false | SYSTEM   | SERVICE_START | PORT=6500 RUN_MODE=false MOVE_MODE=true
+2026-11-06 21:51:04 | ONLINE=false | SYSTEM   | KUKA_CONNECTED | IP=192.168.0.15 PORT=6600
+2026-11-06 21:54:28 | ONLINE=false | VUE_IN   | triggerLogout
+2026-11-09 09:36:06 | ONLINE=false | SYSTEM   | SERVICE_START | PORT=6500 RUN_MODE=false MOVE_MODE=true
+2026-11-09 09:36:06 | ONLINE=false | SYSTEM   | KUKA_CONNECTED | IP=192.168.32.50 PORT=6600
+2026-11-09 09:36:42 | ONLINE=false | SYSTEM   | SERVICE_START | PORT=6500 RUN_MODE=false MOVE_MODE=true
+2026-11-09 09:36:42 | ONLINE=false | SYSTEM   | KUKA_CONNECTED | IP=192.168.32.50 PORT=6600
+2026-11-09 10:08:38 | ONLINE=false | VUE_IN   | triggerLogout
+2026-11-10 09:42:07 | ONLINE=false | SYSTEM   | SERVICE_START | PORT=6500 RUN_MODE=false MOVE_MODE=true
+2026-11-10 09:42:07 | ONLINE=false | SYSTEM   | KUKA_CONNECTED | IP=192.168.32.50 PORT=6600
+2026-11-11 10:16:45 | ONLINE=false | SYSTEM   | SERVICE_START | PORT=6500 RUN_MODE=false MOVE_MODE=true
+2026-11-11 10:16:45 | ONLINE=false | SYSTEM   | KUKA_CONNECTED | IP=192.168.68.111 PORT=6600
+2026-11-12 09:51:49 | ONLINE=false | SYSTEM   | SERVICE_START | PORT=6500 RUN_MODE=false MOVE_MODE=true
+2026-11-12 09:51:50 | ONLINE=false | SYSTEM   | KUKA_CONNECTED | IP=192.168.32.50 PORT=6600
+2026-11-12 10:23:57 | ONLINE=false | VUE_IN   | triggerLogout
+2026-11-12 11:17:07 | ONLINE=false | VUE_IN   | triggerLogout
+2026-11-12 11:17:33 | ONLINE=false | VUE_IN   | get-assemble-scheduling-dialog-locks
+2026-11-12 11:56:38 | ONLINE=false | VUE_IN   | get-assemble-scheduling-dialog-locks
+2026-11-12 12:03:40 | ONLINE=false | VUE_IN   | get-assemble-scheduling-dialog-locks
+2026-11-12 12:29:29 | ONLINE=false | VUE_IN   | get-assemble-scheduling-dialog-locks
+2026-11-12 12:30:13 | ONLINE=false | VUE_IN   | get-assemble-scheduling-dialog-locks
+2026-11-12 12:37:41 | ONLINE=false | VUE_IN   | get-assemble-scheduling-dialog-locks
+2026-11-12 12:38:41 | ONLINE=false | VUE_IN   | get-assemble-scheduling-dialog-locks
+2026-11-12 12:39:26 | ONLINE=false | VUE_IN   | assemble-batch-released2
+2026-11-12 12:39:35 | ONLINE=false | VUE_IN   | get-assemble-scheduling-dialog-locks
+2026-11-12 12:39:52 | ONLINE=false | VUE_IN   | assemble-started
+2026-11-12 12:39:52 | ONLINE=false | VUE_IN   | icon-disable
+2026-11-12 15:54:17 | ONLINE=false | VUE_IN   | triggerLogout
+2026-11-12 15:55:08 | ONLINE=false | VUE_IN   | get-assemble-scheduling-dialog-locks
+2026-11-12 15:58:00 | ONLINE=false | VUE_IN   | get-assemble-scheduling-dialog-locks
+2026-11-12 15:59:19 | ONLINE=false | VUE_IN   | get-assemble-scheduling-dialog-locks
+2026-11-12 16:00:46 | ONLINE=false | VUE_IN   | triggerLogout
+2026-11-12 16:00:51 | ONLINE=false | VUE_IN   | get-assemble-scheduling-dialog-locks
+2026-11-12 16:01:31 | ONLINE=false | VUE_IN   | assemble-batch-released2
+2026-11-12 16:01:45 | ONLINE=false | VUE_IN   | get-assemble-scheduling-dialog-locks
+2026-11-12 16:01:56 | ONLINE=false | VUE_IN   | assemble-started
+2026-11-12 16:01:56 | ONLINE=false | VUE_IN   | icon-disable
+2026-11-12 16:02:45 | ONLINE=false | VUE_IN   | assemble-batch-released2
+2026-11-12 16:02:50 | ONLINE=false | VUE_IN   | get-assemble-scheduling-dialog-locks
+2026-11-12 16:03:03 | ONLINE=false | VUE_IN   | assemble-started
+2026-11-12 16:03:03 | ONLINE=false | VUE_IN   | icon-disable
+2026-11-12 16:03:19 | ONLINE=false | VUE_IN   | assemble-batch-released2
+2026-11-12 16:10:44 | ONLINE=false | VUE_IN   | get-assemble-scheduling-dialog-locks
+連線失敗: read ECONNRESET, mode: false, RUN_MODE: false
+2026-11-13 11:12:28 | ONLINE=false | SYSTEM   | SERVICE_START | PORT=6500 RUN_MODE=false MOVE_MODE=true
+2026-11-13 11:12:28 | ONLINE=false | SYSTEM   | KUKA_CONNECTED | IP=192.168.32.50 PORT=6600
+2026-11-13 11:28:46 | ONLINE=false | VUE_IN   | triggerLogout
+2026-11-13 22:19:59 | ONLINE=false | SYSTEM   | SERVICE_START | PORT=6500 RUN_MODE=false MOVE_MODE=true
+2026-11-13 22:19:59 | ONLINE=false | SYSTEM   | KUKA_CONNECTED | IP=192.168.0.15 PORT=6600
+2026-11-14 10:13:01 | ONLINE=false | VUE_IN   | process-started
+連線失敗: read ECONNRESET, mode: false, RUN_MODE: false
+連線失敗: connect ECONNREFUSED 192.168.0.15:6600, mode: false, RUN_MODE: false
+連線失敗: connect ENETUNREACH 192.168.0.15:6600, mode: false, RUN_MODE: false
+連線失敗: connect ECONNREFUSED 192.168.0.15:6600, mode: false, RUN_MODE: false
+連線失敗: connect ENETUNREACH 192.168.0.15:6600, mode: false, RUN_MODE: false
+連線失敗: connect ETIMEDOUT 192.168.0.15:6600, mode: false, RUN_MODE: false
+2026-11-16 09:24:10 | ONLINE=false | SYSTEM   | SERVICE_START | PORT=6500 RUN_MODE=false MOVE_MODE=true
+2026-11-16 09:24:10 | ONLINE=false | SYSTEM   | KUKA_CONNECTED | IP=192.168.32.50 PORT=6600
+2026-11-16 09:41:50 | ONLINE=false | VUE_IN   | triggerLogout
+連線失敗: read ECONNRESET, mode: false, RUN_MODE: false
+連線失敗: connect ECONNREFUSED 192.168.32.50:6600, mode: false, RUN_MODE: false
+2026-11-17 09:42:24 | ONLINE=false | SYSTEM   | SERVICE_START | PORT=6500 RUN_MODE=false MOVE_MODE=true
+2026-11-17 09:42:24 | ONLINE=false | SYSTEM   | KUKA_CONNECTED | IP=192.168.32.50 PORT=6600
+2026-11-17 09:45:40 | ONLINE=false | VUE_IN   | triggerLogout
+2026-11-17 11:21:01 | ONLINE=false | VUE_IN   | triggerLogout
+2026-11-17 11:21:10 | ONLINE=false | VUE_IN   | get-assemble-scheduling-dialog-locks
+2026-11-17 11:24:35 | ONLINE=false | VUE_IN   | assemble-batch-released2
+2026-11-17 11:24:46 | ONLINE=false | VUE_IN   | station2_call
+2026-11-17 11:24:59 | ONLINE=false | VUE_IN   | assemble-delivered-callAGV
+2026-11-17 11:25:37 | ONLINE=false | VUE_IN   | warehouse-stock-in
+2026-11-17 11:26:23 | ONLINE=false | VUE_IN   | get-assemble-scheduling-dialog-locks
+2026-11-17 11:33:14 | ONLINE=false | VUE_IN   | get-assemble-scheduling-dialog-locks
+2026-11-17 11:34:53 | ONLINE=false | VUE_IN   | get-assemble-scheduling-dialog-locks
+2026-11-17 12:00:59 | ONLINE=false | VUE_IN   | get-assemble-scheduling-dialog-locks
+2026-11-17 12:02:06 | ONLINE=false | VUE_IN   | get-assemble-scheduling-dialog-locks
+2026-11-17 12:23:58 | ONLINE=false | VUE_IN   | get-assemble-scheduling-dialog-locks
+2026-11-17 12:24:50 | ONLINE=false | VUE_IN   | assemble-batch-released2
+2026-11-17 12:25:05 | ONLINE=false | VUE_IN   | station2_call
+2026-11-17 12:25:18 | ONLINE=false | VUE_IN   | assemble-delivered-callAGV
+2026-11-17 12:26:11 | ONLINE=false | VUE_IN   | warehouse-stock-in
+2026-11-17 12:39:41 | ONLINE=false | VUE_IN   | assemble-batch-released2
+2026-11-17 12:39:45 | ONLINE=false | VUE_IN   | station2_call
+2026-11-17 12:39:58 | ONLINE=false | VUE_IN   | assemble-delivered-callAGV
+2026-11-17 12:40:15 | ONLINE=false | VUE_IN   | warehouse-stock-in
+2026-11-17 13:08:57 | ONLINE=false | SYSTEM   | SERVICE_START | PORT=6500 RUN_MODE=false MOVE_MODE=true
+2026-11-17 13:08:57 | ONLINE=false | SYSTEM   | KUKA_CONNECTED | IP=192.168.32.50 PORT=6600
+2026-11-17 13:14:36 | ONLINE=false | VUE_IN   | triggerLogout
+2026-11-17 15:06:29 | ONLINE=false | VUE_IN   | triggerLogout
+2026-11-17 15:07:15 | ONLINE=false | VUE_IN   | assemble-batch-released2
+2026-11-17 15:07:19 | ONLINE=false | VUE_IN   | station2_call
+2026-11-17 15:07:32 | ONLINE=false | VUE_IN   | assemble-delivered-callAGV
+2026-11-17 15:08:31 | ONLINE=false | VUE_IN   | warehouse-stock-in
+2026-11-17 16:22:24 | ONLINE=false | VUE_IN   | get-assemble-scheduling-dialog-locks
+2026-11-17 16:24:20 | ONLINE=false | VUE_IN   | get-assemble-scheduling-dialog-locks
+2026-11-17 16:24:43 | ONLINE=false | VUE_IN   | get-assemble-scheduling-dialog-locks
+2026-11-17 16:26:41 | ONLINE=false | VUE_IN   | get-assemble-scheduling-dialog-locks
+2026-11-17 17:06:15 | ONLINE=false | VUE_IN   | get-assemble-scheduling-dialog-locks
+2026-11-17 17:06:42 | ONLINE=false | VUE_IN   | warehouse-stock-in
+連線失敗: read ECONNRESET, mode: false, RUN_MODE: false
+連線失敗: connect ECONNREFUSED 192.168.32.50:6600, mode: false, RUN_MODE: false
+2026-11-18 11:04:43 | ONLINE=false | SYSTEM   | SERVICE_START | PORT=6500 RUN_MODE=false MOVE_MODE=true
+2026-11-18 11:04:43 | ONLINE=false | SYSTEM   | KUKA_CONNECTED | IP=192.168.32.50 PORT=6600
+2026-11-18 11:34:02 | ONLINE=false | VUE_IN   | get-assemble-scheduling-dialog-locks
+2026-11-18 13:32:52 | ONLINE=false | VUE_IN   | get-assemble-scheduling-dialog-locks
+2026-11-18 14:41:51 | ONLINE=false | VUE_IN   | get-assemble-scheduling-dialog-locks
+2026-11-18 15:32:49 | ONLINE=false | VUE_IN   | get-assemble-scheduling-dialog-locks
+2026-11-18 15:33:41 | ONLINE=false | VUE_IN   | get-assemble-scheduling-dialog-locks
+2026-11-18 15:37:32 | ONLINE=false | VUE_IN   | get-assemble-scheduling-dialog-locks
+2026-11-18 15:38:25 | ONLINE=false | VUE_IN   | get-assemble-scheduling-dialog-locks
+2026-11-19 10:27:00 | ONLINE=false | SYSTEM   | SERVICE_START | PORT=6500 RUN_MODE=false MOVE_MODE=true
+2026-11-19 10:27:00 | ONLINE=false | SYSTEM   | KUKA_CONNECTED | IP=192.168.32.50 PORT=6600
+2026-11-19 11:08:10 | ONLINE=false | VUE_IN   | station1_call
+2026-11-19 11:08:10 | ONLINE=false | VUE_IN   | material-delivered-callAGV
+2026-11-19 11:08:21 | ONLINE=false | VUE_IN   | assemble-feed-released
+2026-11-19 11:08:27 | ONLINE=false | VUE_IN   | get-assemble-scheduling-dialog-locks
+2026-11-19 11:08:36 | ONLINE=false | VUE_IN   | assemble-scheduling-dialog-lock
+2026-11-19 11:09:02 | ONLINE=false | VUE_IN   | assemble-batch-released2
+2026-11-19 11:09:02 | ONLINE=false | VUE_IN   | assemble-schedule-updated
+2026-11-19 11:09:03 | ONLINE=false | VUE_IN   | assemble-scheduling-dialog-unlock
+2026-11-19 11:09:03 | ONLINE=false | VUE_IN   | schedule_mode-ok
+2026-11-19 11:09:09 | ONLINE=false | VUE_IN   | assemble-started
+2026-11-19 11:09:09 | ONLINE=false | VUE_IN   | icon-disable
+2026-11-19 11:09:29 | ONLINE=false | VUE_IN   | assemble-batch-released2
+2026-11-19 11:09:29 | ONLINE=false | VUE_IN   | assemble-batch-released
+2026-11-19 11:09:35 | ONLINE=false | VUE_IN   | get-assemble-scheduling-dialog-locks
+2026-11-19 11:11:08 | ONLINE=false | VUE_IN   | get-assemble-scheduling-dialog-locks
+2026-11-19 11:11:29 | ONLINE=false | VUE_IN   | assemble-started
+2026-11-19 11:11:29 | ONLINE=false | VUE_IN   | icon-disable
+2026-11-19 11:12:09 | ONLINE=false | VUE_IN   | assemble-batch-released2
+2026-11-19 11:12:21 | ONLINE=false | VUE_IN   | get-assemble-scheduling-dialog-locks
+2026-11-19 11:13:03 | ONLINE=false | VUE_IN   | get-assemble-scheduling-dialog-locks
+2026-11-19 11:13:11 | ONLINE=false | VUE_IN   | assemble-started
+2026-11-19 11:13:11 | ONLINE=false | VUE_IN   | icon-disable
+2026-11-19 11:13:28 | ONLINE=false | VUE_IN   | assemble-batch-released2
+2026-11-19 11:13:33 | ONLINE=false | VUE_IN   | get-assemble-scheduling-dialog-locks
+2026-11-19 11:13:41 | ONLINE=false | VUE_IN   | assemble-started
+2026-11-19 11:13:41 | ONLINE=false | VUE_IN   | icon-disable
+2026-11-19 11:13:57 | ONLINE=false | VUE_IN   | assemble-batch-released2
+2026-11-19 11:14:08 | ONLINE=false | VUE_IN   | station2_call
+2026-11-19 11:14:21 | ONLINE=false | VUE_IN   | assemble-delivered-callAGV
+2026-11-19 11:14:34 | ONLINE=false | VUE_IN   | get-assemble-scheduling-dialog-locks
+2026-11-19 11:15:07 | ONLINE=false | VUE_IN   | assemble-started
+2026-11-19 11:15:07 | ONLINE=false | VUE_IN   | icon-disable
+2026-11-19 11:15:23 | ONLINE=false | VUE_IN   | assemble-abnormal-created
+2026-11-19 11:15:38 | ONLINE=false | VUE_IN   | get-assemble-scheduling-dialog-locks
+2026-11-19 11:15:50 | ONLINE=false | VUE_IN   | assemble-started
+2026-11-19 11:15:50 | ONLINE=false | VUE_IN   | icon-disable
+2026-11-19 11:16:22 | ONLINE=false | VUE_IN   | assemble-batch-released2
+2026-11-19 11:16:22 | ONLINE=false | VUE_IN   | assemble-batch-released
+2026-11-19 11:16:36 | ONLINE=false | VUE_IN   | get-assemble-scheduling-dialog-locks
+2026-11-19 11:16:45 | ONLINE=false | VUE_IN   | assemble-started
+2026-11-19 11:16:45 | ONLINE=false | VUE_IN   | icon-disable
+2026-11-19 11:17:30 | ONLINE=false | VUE_IN   | assemble-batch-released2
+2026-11-19 11:18:53 | ONLINE=false | VUE_IN   | assemble-batch-released2
+2026-11-19 11:19:36 | ONLINE=false | VUE_IN   | station2_call
+2026-11-19 11:19:50 | ONLINE=false | VUE_IN   | assemble-delivered-callAGV
+2026-11-19 11:20:43 | ONLINE=false | VUE_IN   | station2_call
+2026-11-19 11:20:57 | ONLINE=false | VUE_IN   | assemble-delivered-callAGV
+2026-11-19 11:21:04 | ONLINE=false | VUE_IN   | station2_call
+2026-11-19 11:21:18 | ONLINE=false | VUE_IN   | assemble-delivered-callAGV
+2026-11-19 11:27:23 | ONLINE=false | VUE_IN   | station1_call
+2026-11-19 11:27:24 | ONLINE=false | VUE_IN   | material-delivered-callAGV
+2026-11-19 11:27:35 | ONLINE=false | VUE_IN   | assemble-feed-released
+2026-11-19 11:27:39 | ONLINE=false | VUE_IN   | get-assemble-scheduling-dialog-locks
+2026-11-19 11:32:56 | ONLINE=false | VUE_IN   | assemble-scheduling-dialog-lock
+2026-11-19 11:33:06 | ONLINE=false | VUE_IN   | assemble-batch-released2
+2026-11-19 11:33:06 | ONLINE=false | VUE_IN   | assemble-schedule-updated
+2026-11-19 11:33:07 | ONLINE=false | VUE_IN   | assemble-scheduling-dialog-unlock
+2026-11-19 11:33:07 | ONLINE=false | VUE_IN   | schedule_mode-ok
+2026-11-19 11:33:10 | ONLINE=false | VUE_IN   | assemble-started
+2026-11-19 11:33:10 | ONLINE=false | VUE_IN   | icon-disable
+2026-11-19 11:33:45 | ONLINE=false | VUE_IN   | assemble-batch-released2
+2026-11-19 11:33:46 | ONLINE=false | VUE_IN   | assemble-batch-released
+2026-11-19 11:33:50 | ONLINE=false | VUE_IN   | get-assemble-scheduling-dialog-locks
+2026-11-19 11:33:55 | ONLINE=false | VUE_IN   | assemble-started
+2026-11-19 11:33:55 | ONLINE=false | VUE_IN   | icon-disable
+2026-11-19 11:50:29 | ONLINE=false | VUE_IN   | assemble-batch-released2
+2026-11-19 11:50:36 | ONLINE=false | VUE_IN   | get-assemble-scheduling-dialog-locks
+2026-11-19 11:55:34 | ONLINE=false | VUE_IN   | assemble-started
+2026-11-19 11:55:35 | ONLINE=false | VUE_IN   | icon-disable
+2026-11-19 12:01:41 | ONLINE=false | VUE_IN   | assemble-batch-released2
+2026-11-19 12:40:17 | ONLINE=false | VUE_IN   | station1_call
+2026-11-19 12:40:18 | ONLINE=false | VUE_IN   | material-delivered-callAGV
+2026-11-19 12:40:29 | ONLINE=false | VUE_IN   | assemble-feed-released
+2026-11-19 12:40:35 | ONLINE=false | VUE_IN   | get-assemble-scheduling-dialog-locks
+2026-11-19 13:07:38 | ONLINE=false | VUE_IN   | assemble-scheduling-dialog-lock
+2026-11-19 13:07:47 | ONLINE=false | VUE_IN   | assemble-batch-released2
+2026-11-19 13:07:47 | ONLINE=false | VUE_IN   | assemble-schedule-updated
+2026-11-19 13:07:48 | ONLINE=false | VUE_IN   | assemble-scheduling-dialog-unlock
+2026-11-19 13:07:48 | ONLINE=false | VUE_IN   | schedule_mode-ok
+2026-11-19 13:07:52 | ONLINE=false | VUE_IN   | assemble-started
+2026-11-19 13:07:52 | ONLINE=false | VUE_IN   | icon-disable
+2026-11-19 13:09:01 | ONLINE=false | VUE_IN   | assemble-batch-released2
+2026-11-19 13:09:02 | ONLINE=false | VUE_IN   | assemble-batch-released
+2026-11-19 13:09:08 | ONLINE=false | VUE_IN   | get-assemble-scheduling-dialog-locks
+2026-11-19 13:09:30 | ONLINE=false | VUE_IN   | assemble-started
+2026-11-19 13:09:30 | ONLINE=false | VUE_IN   | icon-disable
+2026-11-19 13:11:02 | ONLINE=false | VUE_IN   | assemble-abnormal-created
+2026-11-19 13:13:39 | ONLINE=false | VUE_IN   | assemble-batch-released2
+2026-11-19 13:17:02 | ONLINE=false | VUE_IN   | get-assemble-scheduling-dialog-locks
+2026-11-19 13:17:47 | ONLINE=false | VUE_IN   | assemble-started
+2026-11-19 13:17:48 | ONLINE=false | VUE_IN   | icon-disable
+2026-11-19 13:21:44 | ONLINE=false | VUE_IN   | get-assemble-scheduling-dialog-locks
+2026-11-19 13:21:50 | ONLINE=false | VUE_IN   | assemble-started
+2026-11-19 13:21:50 | ONLINE=false | VUE_IN   | icon-disable
+2026-11-19 13:22:54 | ONLINE=false | VUE_IN   | assemble-batch-released2
+2026-11-19 13:22:55 | ONLINE=false | VUE_IN   | assemble-batch-released
+2026-11-19 13:27:31 | ONLINE=false | VUE_IN   | get-assemble-scheduling-dialog-locks
+2026-11-19 13:27:47 | ONLINE=false | VUE_IN   | assemble-started
+2026-11-19 13:27:47 | ONLINE=false | VUE_IN   | icon-disable
+2026-11-19 13:28:29 | ONLINE=false | VUE_IN   | assemble-batch-released2
+2026-11-19 13:39:46 | ONLINE=false | VUE_IN   | station2_call
+2026-11-19 13:40:00 | ONLINE=false | VUE_IN   | assemble-delivered-callAGV
+2026-11-19 13:46:50 | ONLINE=false | VUE_IN   | warehouse-stock-in
+2026-11-19 13:52:19 | ONLINE=false | VUE_IN   | assemble-batch-released2
+2026-11-19 13:57:57 | ONLINE=false | VUE_IN   | station2_call
+2026-11-19 13:58:11 | ONLINE=false | VUE_IN   | assemble-delivered-callAGV
+2026-11-19 16:17:10 | ONLINE=false | VUE_IN   | warehouse-stock-in
+2026-11-19 17:02:55 | ONLINE=false | VUE_IN   | get-assemble-scheduling-dialog-locks
+2026-11-19 17:12:34 | ONLINE=false | VUE_IN   | assemble-batch-released2
+2026-11-19 17:12:46 | ONLINE=false | VUE_IN   | station2_call
+2026-11-19 17:12:59 | ONLINE=false | VUE_IN   | assemble-delivered-callAGV
+2026-11-19 17:13:15 | ONLINE=false | VUE_IN   | get-assemble-scheduling-dialog-locks
+連線失敗: read ECONNRESET, mode: false, RUN_MODE: false
+2026-11-20 09:56:37 | ONLINE=false | SYSTEM   | SERVICE_START | PORT=6500 RUN_MODE=false MOVE_MODE=true
+2026-11-20 09:56:37 | ONLINE=false | SYSTEM   | KUKA_CONNECTED | IP=192.168.32.50 PORT=6600
+2026-11-20 13:40:20 | ONLINE=false | VUE_IN   | get-assemble-scheduling-dialog-locks
+2026-11-20 13:41:31 | ONLINE=false | VUE_IN   | get-assemble-scheduling-dialog-locks
+2026-11-20 13:54:21 | ONLINE=false | VUE_IN   | warehouse-stock-in
+2026-11-20 13:59:43 | ONLINE=false | VUE_IN   | get-assemble-scheduling-dialog-locks
+2026-11-20 14:00:56 | ONLINE=false | VUE_IN   | get-assemble-scheduling-dialog-locks
+2026-11-20 14:02:45 | ONLINE=false | VUE_IN   | get-assemble-scheduling-dialog-locks
+連線失敗: read ECONNRESET, mode: false, RUN_MODE: false
+連線失敗: connect ECONNREFUSED 192.168.32.50:6600, mode: false, RUN_MODE: false
+2026-11-23 09:48:48 | ONLINE=false | SYSTEM   | SERVICE_START | PORT=6500 RUN_MODE=false MOVE_MODE=true
+2026-11-23 09:48:48 | ONLINE=false | SYSTEM   | KUKA_CONNECTED | IP=192.168.32.50 PORT=6600
+2026-11-23 10:14:47 | ONLINE=false | VUE_IN   | triggerLogout
+2026-11-23 10:19:17 | ONLINE=false | VUE_IN   | warehouse-stock-in
+2026-11-23 10:37:28 | ONLINE=false | VUE_IN   | triggerLogout
+2026-11-23 10:37:50 | ONLINE=false | VUE_IN   | get-assemble-scheduling-dialog-locks
+2026-11-23 10:49:11 | ONLINE=false | VUE_IN   | get-assemble-scheduling-dialog-locks
+2026-11-23 17:04:52 | ONLINE=false | VUE_IN   | get-assemble-scheduling-dialog-locks
+2026-11-24 09:54:14 | ONLINE=false | SYSTEM   | SERVICE_START | PORT=6500 RUN_MODE=false MOVE_MODE=true
+2026-11-24 09:54:14 | ONLINE=false | SYSTEM   | KUKA_CONNECTED | IP=192.168.32.50 PORT=6600
+2026-11-24 11:26:27 | ONLINE=false | VUE_IN   | triggerLogout
+2026-11-24 11:27:26 | ONLINE=false | VUE_IN   | get-assemble-scheduling-dialog-locks
+2026-11-24 11:30:08 | ONLINE=false | VUE_IN   | get-assemble-scheduling-dialog-locks
+2026-11-24 11:30:24 | ONLINE=false | VUE_IN   | assemble-started
+2026-11-24 11:30:24 | ONLINE=false | VUE_IN   | icon-disable
+2026-11-24 11:30:27 | ONLINE=false | VUE_IN   | assemble-started
+2026-11-24 11:30:27 | ONLINE=false | VUE_IN   | icon-disable
+2026-11-24 11:30:46 | ONLINE=false | VUE_IN   | assemble-batch-released2
+2026-11-24 11:30:58 | ONLINE=false | VUE_IN   | assemble-batch-released2
+2026-11-24 11:31:12 | ONLINE=false | VUE_IN   | get-assemble-scheduling-dialog-locks
+2026-11-24 11:37:54 | ONLINE=false | VUE_IN   | get-assemble-scheduling-dialog-locks
+2026-11-24 11:42:37 | ONLINE=false | VUE_IN   | get-assemble-scheduling-dialog-locks
+2026-11-24 11:45:46 | ONLINE=false | VUE_IN   | assemble-started
+2026-11-24 11:45:47 | ONLINE=false | VUE_IN   | icon-disable
+2026-11-24 11:45:48 | ONLINE=false | VUE_IN   | assemble-started
+2026-11-24 11:45:48 | ONLINE=false | VUE_IN   | icon-disable
+2026-11-24 11:54:25 | ONLINE=false | VUE_IN   | assemble-batch-released2
+2026-11-24 11:54:33 | ONLINE=false | VUE_IN   | assemble-batch-released2
+2026-11-24 12:15:26 | ONLINE=false | VUE_IN   | get-assemble-scheduling-dialog-locks
+連線失敗: read ECONNRESET, mode: false, RUN_MODE: false
+2026-11-24 13:30:33 | ONLINE=false | SYSTEM   | KUKA_CONNECTED | IP=192.168.32.50 PORT=6600
+連線失敗: read ECONNRESET, mode: false, RUN_MODE: false
+2026-11-24 13:31:02 | ONLINE=false | SYSTEM   | KUKA_CONNECTED | IP=192.168.32.50 PORT=6600
+2026-11-24 15:01:20 | ONLINE=false | VUE_IN   | station2_call
+2026-11-24 15:01:34 | ONLINE=false | VUE_IN   | assemble-delivered-callAGV
+2026-11-24 15:10:37 | ONLINE=false | VUE_IN   | warehouse-stock-in
+2026-11-24 15:31:20 | ONLINE=false | VUE_IN   | warehouse-stock-in
+2026-11-24 15:32:42 | ONLINE=false | VUE_IN   | warehouse-stock-in
+2026-11-24 15:34:40 | ONLINE=false | VUE_IN   | get-assemble-scheduling-dialog-locks
+連線失敗: read ECONNRESET, mode: false, RUN_MODE: false
+2026-11-24 22:31:34 | ONLINE=false | SYSTEM   | SERVICE_START | PORT=6500 RUN_MODE=false MOVE_MODE=true
+2026-11-24 22:31:34 | ONLINE=false | SYSTEM   | KUKA_CONNECTED | IP=192.168.0.15 PORT=6600
+2026-11-25 10:31:18 | ONLINE=false | SYSTEM   | SERVICE_START | PORT=6500 RUN_MODE=false MOVE_MODE=true
+2026-11-25 10:31:18 | ONLINE=false | SYSTEM   | KUKA_CONNECTED | IP=192.168.32.50 PORT=6600
+2026-11-25 10:51:48 | ONLINE=false | VUE_IN   | triggerLogout
+2026-11-25 10:52:18 | ONLINE=false | VUE_IN   | get-assemble-scheduling-dialog-locks
+連線失敗: read ECONNRESET, mode: false, RUN_MODE: false
+連線失敗: connect ECONNREFUSED 192.168.32.50:6600, mode: false, RUN_MODE: false
+2026-11-26 10:12:38 | ONLINE=false | SYSTEM   | SERVICE_START | PORT=6500 RUN_MODE=false MOVE_MODE=true
+2026-11-26 10:12:39 | ONLINE=false | SYSTEM   | KUKA_CONNECTED | IP=192.168.32.50 PORT=6600
+2026-11-26 10:16:14 | ONLINE=false | VUE_IN   | triggerLogout
+2026-11-26 10:32:47 | ONLINE=false | VUE_IN   | triggerLogout
+2026-11-26 15:02:51 | ONLINE=false | VUE_IN   | warehouse-stock-in
+2026-11-26 15:33:53 | ONLINE=false | VUE_IN   | get-assemble-scheduling-dialog-locks
+連線失敗: read ECONNRESET, mode: false, RUN_MODE: false
+連線失敗: connect ECONNREFUSED 192.168.32.50:6600, mode: false, RUN_MODE: false
+2026-11-27 10:50:49 | ONLINE=false | SYSTEM   | SERVICE_START | PORT=6500 RUN_MODE=false MOVE_MODE=true
+2026-11-27 10:50:49 | ONLINE=false | SYSTEM   | KUKA_CONNECTED | IP=192.168.32.50 PORT=6600
+2026-11-27 10:57:26 | ONLINE=false | VUE_IN   | triggerLogout
+2026-11-27 11:33:21 | ONLINE=false | VUE_IN   | triggerLogout
+2026-11-27 13:54:30 | ONLINE=false | VUE_IN   | warehouse-stock-in
+2026-11-27 13:54:31 | ONLINE=false | VUE_IN   | warehouse-stock-in
+2026-11-27 13:55:08 | ONLINE=false | VUE_IN   | warehouse-stock-in
+2026-11-27 13:55:09 | ONLINE=false | VUE_IN   | warehouse-stock-in
+連線失敗: read ECONNRESET, mode: false, RUN_MODE: false
+連線失敗: connect ECONNREFUSED 192.168.32.50:6600, mode: false, RUN_MODE: false
+2026-11-29 20:48:03 | ONLINE=false | SYSTEM   | SERVICE_START | PORT=6500 RUN_MODE=false MOVE_MODE=true
+2026-11-29 20:48:03 | ONLINE=false | SYSTEM   | KUKA_CONNECTED | IP=192.168.0.15 PORT=6600
+連線失敗: read ECONNRESET, mode: false, RUN_MODE: false
+連線失敗: connect ECONNREFUSED 192.168.0.15:6600, mode: false, RUN_MODE: false
+2026-11-30 09:42:20 | ONLINE=false | SYSTEM   | SERVICE_START | PORT=6500 RUN_MODE=false MOVE_MODE=true
+2026-11-30 09:42:20 | ONLINE=false | SYSTEM   | KUKA_CONNECTED | IP=192.168.32.50 PORT=6600
+2026-11-30 10:23:39 | ONLINE=false | VUE_IN   | triggerLogout
+2026-11-30 11:04:32 | ONLINE=false | VUE_IN   | get-assemble-scheduling-dialog-locks
+2026-11-30 11:44:54 | ONLINE=false | VUE_IN   | get-assemble-scheduling-dialog-locks
+2026-11-30 11:45:52 | ONLINE=false | VUE_IN   | triggerLogout
+2026-11-30 11:46:07 | ONLINE=false | VUE_IN   | get-assemble-scheduling-dialog-locks
+2026-11-30 11:47:29 | ONLINE=false | VUE_IN   | triggerLogout
+2026-11-30 11:47:33 | ONLINE=false | VUE_IN   | get-assemble-scheduling-dialog-locks
+2026-11-30 11:51:19 | ONLINE=false | VUE_IN   | triggerLogout
+2026-11-30 11:51:26 | ONLINE=false | VUE_IN   | get-assemble-scheduling-dialog-locks
+2026-11-30 11:52:16 | ONLINE=false | VUE_IN   | assemble-batch-released2
+2026-11-30 11:52:23 | ONLINE=false | VUE_IN   | station2_call
+2026-11-30 11:52:36 | ONLINE=false | VUE_IN   | assemble-delivered-callAGV
+2026-11-30 11:52:58 | ONLINE=false | VUE_IN   | warehouse-stock-in
+2026-11-30 14:32:21 | ONLINE=false | VUE_IN   | get-assemble-scheduling-dialog-locks
+2026-11-30 14:45:56 | ONLINE=false | VUE_IN   | get-assemble-scheduling-dialog-locks
+2026-11-30 14:46:49 | ONLINE=false | VUE_IN   | get-assemble-scheduling-dialog-locks
+2026-11-30 15:00:53 | ONLINE=false | VUE_IN   | get-assemble-scheduling-dialog-locks
+2026-11-30 15:09:20 | ONLINE=false | VUE_IN   | get-assemble-scheduling-dialog-locks
+2026-11-30 15:12:14 | ONLINE=false | VUE_IN   | get-assemble-scheduling-dialog-locks
+2026-11-30 15:25:21 | ONLINE=false | VUE_IN   | get-assemble-scheduling-dialog-locks
+2026-11-30 17:44:48 | ONLINE=false | VUE_IN   | get-assemble-scheduling-dialog-locks
+連線失敗: read ECONNRESET, mode: false, RUN_MODE: false
+連線失敗: connect ETIMEDOUT 192.168.32.50:6600, mode: false, RUN_MODE: false
+2026-11-30 21:41:58 | ONLINE=false | SYSTEM   | SERVICE_START | PORT=6500 RUN_MODE=false MOVE_MODE=true
+2026-11-30 21:41:58 | ONLINE=false | SYSTEM   | KUKA_CONNECTED | IP=192.168.0.15 PORT=6600
+連線失敗: read ECONNRESET, mode: false, RUN_MODE: false
+連線失敗: connect ECONNREFUSED 192.168.0.15:6600, mode: false, RUN_MODE: false
+2026-12-01 09:05:18 | ONLINE=false | SYSTEM   | SERVICE_START | PORT=6500 RUN_MODE=false MOVE_MODE=true
+2026-12-01 09:05:19 | ONLINE=false | SYSTEM   | KUKA_CONNECTED | IP=192.168.32.50 PORT=6600
+連線失敗: read ECONNRESET, mode: false, RUN_MODE: false
+連線失敗: connect ETIMEDOUT 192.168.32.50:6600, mode: false, RUN_MODE: false
+連線失敗: connect ECONNABORTED 192.168.32.50:6600, mode: false, RUN_MODE: false
+2026-12-01 09:34:11 | ONLINE=false | SYSTEM   | KUKA_CONNECTED | IP=192.168.32.50 PORT=6600
+2026-12-02 12:25:18 | ONLINE=false | SYSTEM   | SERVICE_START | PORT=6500 RUN_MODE=false MOVE_MODE=true
+2026-12-02 12:25:18 | ONLINE=false | SYSTEM   | KUKA_CONNECTED | IP=192.168.32.50 PORT=6600
+2026-12-02 12:47:01 | ONLINE=false | VUE_IN   | get-assemble-scheduling-dialog-locks
+2026-12-02 12:53:25 | ONLINE=false | VUE_IN   | warehouse-stock-in
+連線失敗: read ECONNRESET, mode: false, RUN_MODE: false
+連線失敗: connect ECONNREFUSED 192.168.32.50:6600, mode: false, RUN_MODE: false
+2026-12-04 09:34:05 | ONLINE=false | SYSTEM   | SERVICE_START | PORT=6500 RUN_MODE=false MOVE_MODE=true
+2026-12-04 09:34:05 | ONLINE=false | SYSTEM   | KUKA_CONNECTED | IP=192.168.32.50 PORT=6600
+2026-12-04 09:39:37 | ONLINE=false | VUE_IN   | triggerLogout
+2026-12-04 09:41:50 | ONLINE=false | VUE_IN   | triggerLogout
+連線失敗: read ECONNRESET, mode: false, RUN_MODE: false
+連線失敗: connect ECONNREFUSED 192.168.32.50:6600, mode: false, RUN_MODE: false
+2026-12-09 11:23:23 | ONLINE=false | SYSTEM   | SERVICE_START | PORT=6500 RUN_MODE=false MOVE_MODE=true
+2026-12-09 11:23:23 | ONLINE=false | SYSTEM   | KUKA_CONNECTED | IP=192.168.32.50 PORT=6600

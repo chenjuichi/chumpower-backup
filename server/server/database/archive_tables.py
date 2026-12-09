@@ -1,4 +1,4 @@
-from sqlalchemy import Column, String, DateTime
+from sqlalchemy import Column, DateTime, ForeignKey, Integer, String, Table
 from sqlalchemy.sql import func
 
 
@@ -35,6 +35,17 @@ MaterialArchive = create_archive_model(
     'material_archive',
     get_archive_extra_columns(),
 )
+
+# 保留工單與共用異常原因主檔的多對多關聯。
+association_material_abnormal_archive = Table(
+    'association_material_abnormal_archive',
+    BASE.metadata,
+    Column('id', Integer, primary_key=True, autoincrement=True),
+    Column('material_id', Integer, ForeignKey('material_archive.id'), nullable=False, index=True),
+    Column('abnormal_cause_id', Integer, ForeignKey('abnormal_cause.id'), nullable=False),
+    mysql_engine='InnoDB',
+)
+
 
 BomArchive = create_archive_model(
     BASE,

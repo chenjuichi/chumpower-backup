@@ -52,6 +52,18 @@
     <v-col cols="3" class="d-flex justify-end align-center pt-0 pb-0" style="position: relative; left:100px;">
       <Transition name="slide">
         <div v-if="showFields" style="min-width:290px;">
+          <!--2026112版-->
+          <v-radio-group
+            v-model="select_date"
+            inline
+            hide-details
+            density="compact"
+            style="transform: translateY(5px);"
+          >
+            <v-radio label="交期" value="1"></v-radio>
+            <v-radio label="工作日期" value="2"></v-radio>
+          </v-radio-group>
+          <!-- -->
           <v-menu
             v-model="menuOpen"
             :close-on-content-click="false"
@@ -67,7 +79,7 @@
             <template #activator="{ props }">
               <v-text-field
                 v-bind="props"
-                label="交期範圍"
+                label="日期期間"
                 v-model="formattedDateRange"
                 readonly
                 variant="underlined"
@@ -675,6 +687,8 @@ const dpRange2 = ref([])
 const dpInternal = ref(null)          // 內部值：選取當下就會更新
 const formattedDateRange = ref('')    // 綁給 <v-text-field>
 
+const select_date = ref('1');         // 20261112版, 1=交期，2=工作日期
+
 const fromDateStart = ref("");
 const fromDateValStart = ref([]);
 
@@ -821,7 +835,8 @@ watch(dpRange2, ([start, end]) => {
 })
 
 // 資料查詢, 日期 / 工單 / switch 變更就查
-watch([dpRange2, selectedOrderNums, orderWildcard, switchValue], () => {
+// 20261112版, modify
+watch([dpRange2, select_date, selectedOrderNums, orderWildcard, switchValue], () => {
   if (settingDefaultRange.value) return   // ⭐ 防止初始化觸發
   pagination.page = 1;
   runQueryDebounced();
@@ -945,6 +960,8 @@ const filteredInformations = computed(() => {
   return Array.from(map.values());
 });
 */
+
+/*
 // 20260814版
 const filteredInformations = computed(() => {
   return informations.value.filter(item => {
@@ -957,6 +974,18 @@ const filteredInformations = computed(() => {
     );
   });
 });
+*/
+// 20261112版
+const filteredInformations = computed(() => {
+  return informations.value.filter(item => {
+    const dateOk = select_date.value === '1'
+      ? checkDateInRange(item.delivery_date)
+      : true;
+
+    return dateOk && checkOrderInRange(item.order_num);
+  });
+});
+//
 
 //=== mounted ===
 onMounted(async () => {
@@ -1121,19 +1150,34 @@ const buildQueryPayload = () => {
 };
 */
 
+/*
 const runQuery = async () => {
   const payload = buildListInformationsPayload();
   await listInformations(payload);
 
-  /*
-  const payload = buildQueryPayload();
-  const resp = await listInformationsFiltered(payload);
-
-  // 依你 p_apiOperation 回傳格式調整：常見是 resp.data
-  const data = resp?.data || resp;
-  informations.value = data?.informations || [];
-  */
+  //const payload = buildQueryPayload();
+  //const resp = await listInformationsFiltered(payload);
+  //
+  //// 依你 p_apiOperation 回傳格式調整：常見是 resp.data
+  //const data = resp?.data || resp;
+  //informations.value = data?.informations || [];
 };
+*/
+
+// 20261112版
+const runQuery = async () => {
+  const payload = buildListInformationsPayload();
+
+  if (
+    payload.date_mode === 'work' &&
+    (!payload.start_date || !payload.end_date)
+  ) {
+    return;
+  }
+
+  await listInformations(payload);
+};
+//
 
 const runQueryDebounced = () => {
   if (_qTimer) clearTimeout(_qTimer);
@@ -1385,7 +1429,9 @@ const exportToExcelFun = async () => {
 
   // 再手動應用 customFilter()
   if (search.value) {
-    filteredData = filteredData.filter(item => customFilter(search.value, item));
+    //filteredData = filteredData.filter(item => customFilter(search.value, item));
+    filteredData = filteredData.filter(item => customFilter(null, search.value, item) // 20261112版 modify
+);
   }
   console.log("2. filteredData: ", filteredData);
 
@@ -1401,10 +1447,21 @@ const exportToExcelFun = async () => {
   }));
   console.log("3. updatedData: ", updatedData);
 
+  //let payload = {
+  //  blocks: updatedData,
+  //  name: currentUser.value.name,
+  //};
+  // 20261112版
   let payload = {
     blocks: updatedData,
-    name: currentUser.value.name,
+    name: currentUser.value?.name || '',
+    date_mode: select_date.value === '1' ? 'delivery' : 'work',
+    start_date: dpRange2.value?.[0]
+      ? formatDateYMD(dpRange2.value[0]) : '',
+    end_date: dpRange2.value?.[1]
+      ? formatDateYMD(dpRange2.value[1]) : '',
   };
+  //
 
   try {
     const export_file_data = await exportToExcelForProcessInformation(payload);
@@ -1467,9 +1524,20 @@ const downloadFileFun = async () => {
 
 const listInformationsFun = async () => {
   const payload = buildListInformationsPayload();
+
+  // 20261112版 add
+  if (
+    payload.date_mode === 'work' &&
+    (!payload.start_date || !payload.end_date)
+  ) {
+    return;
+  }
+  //
+
   await listInformations(payload);
 };
 
+/*
 // 共用 payload builder（含 switchValue）
 const buildListInformationsPayload = () => ({
   only_unfinished: switchValue.value ? 1 : 0,
@@ -1479,6 +1547,48 @@ const buildListInformationsPayload = () => ({
   limit: limit.value,
   offset: offset.value,
 });
+*/
+// 20261112版
+const buildListInformationsPayload = () => ({
+  only_unfinished: switchValue.value ? 1 : 0,
+
+  date_mode: select_date.value === '1' ? 'delivery' : 'work',
+
+  start_date: dpRange2.value?.[0]
+    ? formatDateYMD(dpRange2.value[0])
+    : '',
+
+  end_date: dpRange2.value?.[1]
+    ? formatDateYMD(dpRange2.value[1])
+    : '',
+
+  page: page.value,
+  limit: limit.value,
+  offset: offset.value,
+});
+//
+
+// 20261112版 add
+const formatDateYMD = (value) => {
+  if (!value) return '';
+
+  // DatePicker 回傳 Date 物件
+  if (value instanceof Date) {
+    const year = value.getFullYear();
+    const month = String(value.getMonth() + 1).padStart(2, '0');
+    const day = String(value.getDate()).padStart(2, '0');
+
+    return `${year}-${month}-${day}`;
+  }
+
+  // 已經是 YYYY-MM-DD 格式
+  if (typeof value === 'string') {
+    return value.slice(0, 10);
+  }
+
+  return '';
+};
+//
 
 const listWorkingOrderStatusFun = async () => {
   await listWorkingOrderStatus();

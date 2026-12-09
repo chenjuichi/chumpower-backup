@@ -23,6 +23,8 @@ from ajax.excelTable import excelTable
 from ajax.browseDirectory import browseDirectory
 from ajax.hardware import hardware
 from ajax.archiveTable import archiveTable
+# openai, V3.9-A Excel 安全下載
+from flask_api.mes_risk_excel_download import risk_excel_bp
 
 from ajax.scheduleDoTable import do_read_user_table, delete_log_files, delete_pdf_files, delete_exec_files
 
@@ -45,7 +47,7 @@ hostName = socket.gethostname()
 local_ip = socket.gethostbyname(hostName)                           # get local ip address
 print('\n' + 'Lan ip: ' + '\033[46m' + local_ip + '\033[0m')
 logger.info(f'Lan ip: {local_ip}')
-print('Build:  ' + '\033[42m' + '2026-09-09-15' + '\033[0m' + '\n')
+print('Build:  ' + '\033[42m' + '2026-11-30' + '\033[0m' + '\n')
 host_ip = local_ip
 
 # 保持持續有效 + 防止螢幕關閉 + 防止系統睡眠
@@ -71,6 +73,10 @@ app.register_blueprint(excelTable)
 app.register_blueprint(browseDirectory)
 app.register_blueprint(hardware)
 app.register_blueprint(archiveTable)
+
+# openai, V3.9-A MES AI Agent Excel 下載 API
+app.register_blueprint(risk_excel_bp)
+
 
 CORS(app, resources={r'/*': {'origins': '*'}})
 #CORS(app, resources={r'/*': {'origins': '*'}}, supports_credentials=True)

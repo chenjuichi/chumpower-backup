@@ -94,7 +94,8 @@
               <v-text-field
                 v-bind="props"
 
-                :label="select_date === '1' ? '交期範圍' : '工作日期範圍'"
+
+                label="日期期間"
                 v-model="formattedDateRange"
                 readonly
                 variant="underlined"
@@ -368,6 +369,7 @@
           <v-row style="margin-left:3vw;">
             <v-col cols="12">
               <div style="display: flex; justify-content: center; gap: 45px; font-size: 20px; color: blue">
+              <!--
                 <div style="min-width:290px; display:flex; flex-direction:column; gap:10px; position:relative; left:20px;">
                   <v-radio-group
                     v-model="select_date"
@@ -393,7 +395,8 @@
                     <template #activator="{ props }">
                       <v-text-field
                         v-bind="props"
-                        :label="select_date === '1' ? '交期範圍' : '工作日期範圍'"
+
+                        label="日期期間"
                         v-model="formattedDateRange"
                         readonly
                         variant="underlined"
@@ -423,13 +426,14 @@
                     </div>
                   </v-menu>
                 </div>
-
+              -->
                 <div style="display: flex; flex-direction: column; align-items: center;">
                   <span>工單數</span>
                   <span style="position:relative; top:10px; font-size:30px;">{{ displayInformations.length }}</span>
                 </div>
 
-                <div style="display:flex; gap:20px; position:relative; top:20px;">
+                <!--<div style="display:flex; gap:20px; position:relative; top:20px;">-->
+                <div style="display:flex; gap:20px; position:relative; top:10px;">
                   <!--未備料-->
                   <v-btn
                     v-show="showStatusButton('not_prepare')"
@@ -1784,13 +1788,33 @@ watch(dpRange2, ([start, end]) => {
     menuOpen.value = false                 // ✅ 使用者選完才關
   }
 })
-
+/*
+watch(select_date, (mode) => {
+  if (mode === '2' && (
+    !dpRange2.value?.[0] ||
+    !dpRange2.value?.[1]
+  )) {
+    menuOpen.value = true
+  }
+})
+*/
 // 資料查詢, 日期 / 工單 / switch 變更就查
-watch([dpRange2, selectedOrderNums, orderWildcard, switchValue], () => {
-  if (settingDefaultRange.value) return   // ⭐ 防止初始化觸發
-  pagination.page = 1;
-  runQueryDebounced();
-}, { deep: true })
+watch(
+  [
+    dpRange2,
+    select_date,
+    selectedOrderNums,
+    orderWildcard,
+    switchValue
+  ],
+  () => {
+    if (settingDefaultRange.value) return   // ⭐ 防止初始化觸發
+    pagination.page = 1;
+    statusFilter.value = '';    // 20261112版, add
+    runQueryDebounced();
+  },
+  { deep: true }
+)
 
 //watch(() => informations.value || [], (newVal) => {
 //    console.log("Updated informations...", newVal);
@@ -2193,6 +2217,7 @@ const runQuery = async () => {
 };
 */
 // 20260830版
+/*
 const runQuery = async () => {
   const payload =
     buildListInformationsPayload()
@@ -2202,6 +2227,27 @@ const runQuery = async () => {
 
   // request 被新 request 取代時，
   // crud.js 會回傳 undefined
+  if (!response) {
+    return
+  }
+
+  applyListInformationsResponse(response)
+}
+*/
+// 20261112版
+const runQuery = async () => {
+  const payload = buildListInformationsPayload()
+
+  // 工作日期模式：尚未選擇日期，不送出 API
+  if (
+    payload.date_mode === 'work' &&
+    (!payload.start_date || !payload.end_date)
+  ) {
+    return
+  }
+
+  const response = await listInformations(payload)
+
   if (!response) {
     return
   }
@@ -2515,8 +2561,10 @@ const exportToExcelFun = async () => {
 
   // 再手動應用 customFilter()
   if (search.value) {
-    filteredData = filteredData.filter(item => customFilter(search.value, item));
+    //filteredData = filteredData.filter(item => customFilter(search.value, item));
+    filteredData = filteredData.filter(item => customFilter(null, search.value, item));
   }
+
   console.log("2. filteredData: ", filteredData);
 
   // 確保欄位名稱與 obj 一致
@@ -2534,6 +2582,7 @@ const exportToExcelFun = async () => {
   //let object_Desserts = [obj, ...updatedData];
   //console.log("4. object_Desserts: ", object_Desserts);
 
+  /*
   let payload = {
     blocks: updatedData,
     name: currentUser.value?.name || '',
@@ -2541,7 +2590,17 @@ const exportToExcelFun = async () => {
     //start_date: dpRange2?.[0] ? dayjs(dpRange2[0]).format('YYYY-MM-DD') : '',
     //end_date: dpRange2?.[1] ? dayjs(dpRange2[1]).format('YYYY-MM-DD') : '',
   };
+  */
+  // 20261112版, modify
+  let payload = {
+    blocks: updatedData,
+    name: currentUser.value?.name || '',
 
+    date_mode: 'delivery',
+    start_date: formatDateYMD(dpRange2.value?.[0]),
+    end_date: formatDateYMD(dpRange2.value?.[1]),
+  };
+  //
 
   try {
       let export_file_data=null;
@@ -2551,10 +2610,27 @@ const exportToExcelFun = async () => {
         export_file_data = await exportToExcelForAssembleInformation(payload);
       } else {
         // 工作日期匯出
+        //export_file_data = await exportToExcelForAssembleInformationByWorkDate({
+        //  start_date: formatDateYMD(dpRange2.value?.[0]),
+        //  end_date: formatDateYMD(dpRange2.value?.[1]),
+        //})
+        //
+        // 20261112版
         export_file_data = await exportToExcelForAssembleInformationByWorkDate({
           start_date: formatDateYMD(dpRange2.value?.[0]),
           end_date: formatDateYMD(dpRange2.value?.[1]),
-        })
+
+          order_nums: [
+            ...new Set(
+              filteredData
+                .map(item => String(item.order_num ?? '').trim())
+                .filter(Boolean)
+            )
+          ],
+
+          name: currentUser.value?.name || '',
+        });
+        //
       }
 
 
@@ -2628,11 +2704,16 @@ const listInformationsFun = async () => {
 */
 // 20260830版
 const listInformationsFun = async () => {
-  const payload =
-    buildListInformationsPayload()
+  const payload = buildListInformationsPayload();
 
-  const response =
-    await listInformations(payload)
+  if (
+    payload.date_mode === 'work' &&
+    (!payload.start_date || !payload.end_date)
+  ) {
+    return
+  }
+
+  const response = await listInformations(payload);
 
   if (!response) {
     return
@@ -2641,7 +2722,7 @@ const listInformationsFun = async () => {
   applyListInformationsResponse(response)
 }
 //
-
+/*
 // 共用 payload builder（含 switchValue）
 const buildListInformationsPayload = () => ({
   only_unfinished: switchValue.value ? 1 : 0,
@@ -2651,6 +2732,23 @@ const buildListInformationsPayload = () => ({
   limit: limit.value,
   offset: offset.value,
 });
+*/
+// 20261112版, modify
+const buildListInformationsPayload = () => ({
+  only_unfinished: switchValue.value ? 1 : 0,
+
+  date_mode: select_date.value === '1'
+    ? 'delivery'
+    : 'work',
+
+  start_date: formatDateYMD(dpRange2.value?.[0]),
+  end_date: formatDateYMD(dpRange2.value?.[1]),
+
+  page: page.value,
+  limit: limit.value,
+  offset: offset.value,
+});
+//
 
 const listWorkingOrderStatusFun = async () => {
   await listWorkingOrderStatus();
@@ -3382,6 +3480,7 @@ const displayInformations = computed(() => {
 })
 */
 // 暫時
+/*
 const displayInformations = computed(() => {
   let filtered = informations.value.filter(item => {
     const dateField =
@@ -3417,6 +3516,36 @@ const displayInformations = computed(() => {
 
   return filtered
 })
+*/
+// 20261112版
+const displayInformations = computed(() => {
+  let filtered = informations.value.filter(item => {
+
+    // 日期由後端 listInformations 統一篩選
+    return checkOrderInRange(item.order_num);
+  });
+
+  const uniqueMap = new Map();
+
+  filtered.forEach(item => {
+    if (!uniqueMap.has(item.order_num)) {
+      uniqueMap.set(item.order_num, item);
+    }
+  });
+
+  filtered = Array.from(uniqueMap.values());
+
+  if (statusFilter.value) {
+    const ids = statusIds[statusFilter.value] || [];
+
+    filtered = filtered.filter(item =>
+      ids.includes(Number(item.id))
+    );
+  }
+
+  return filtered;
+});
+//
 
 /*
 const applyListInformationsResponse = (response) => {
@@ -3480,7 +3609,8 @@ const statusPriority = {
   prepare: 2,
   assemble: 3,
   warehouse: 4,
-}
+  stockin: 5,       // 20261112版, add
+};
 
 const getCurrentStatusCounts = computed(() => {
   const result = {
@@ -3494,12 +3624,12 @@ const getCurrentStatusCounts = computed(() => {
   const orderMap = new Map()
 
   informations.value.forEach(item => {
-    const dateField =
-      select_date.value === '1'
-        ? item.delivery_date
-        : item.material_date
-
-    if (!checkDateInRange(dateField)) return
+    //const dateField =
+    //  select_date.value === '1'
+    //    ? item.delivery_date
+    //    : item.material_date
+    //
+    //if (!checkDateInRange(dateField)) return
     if (!checkOrderInRange(item.order_num)) return
 
     let type = ''
@@ -4076,6 +4206,7 @@ const formatParallelTime = (value) => {
 }
 
 // for v-radio button disable
+/*
 :deep(.v-selection-control) {
   pointer-events: none;}
 
@@ -4085,6 +4216,7 @@ const formatParallelTime = (value) => {
 :deep(.v-selection-control-group > div:nth-of-type(2) label) {
   color: #EBEBE4;
 }
+*/
 //
 
 .process-group-block {

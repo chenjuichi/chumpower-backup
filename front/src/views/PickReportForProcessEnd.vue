@@ -2580,6 +2580,8 @@ const checkAbnormalQty = (
     0
   )
   */
+
+  /*
   // 20260908版
   const originalMustQty =
     getOriginalMustReceiveEndQty(item)
@@ -2600,6 +2602,19 @@ const checkAbnormalQty = (
     completedQty,
     0
   )
+  //
+  */
+
+  // 20261126103, modify
+  const originalTarget = Number(item.original_must_receive_end_qty ?? 0)
+  const alreadyCompletedQty = Number(item.total_completed_qty_num ?? 0)
+  const completedQty = Number(item.receive_qty || 0)
+
+  const batchCapacity = originalTarget > 0
+    ? originalTarget - alreadyCompletedQty
+    : getOriginalMustReceiveEndQty(item)
+
+  const availableQty = Math.max(batchCapacity - completedQty, 0)
   //
 
   if (
@@ -3459,6 +3474,7 @@ const onClickEnd = async (item) => {
     item
   )
 
+  /*
   const completedQty = Number(
     item.receive_qty || 0
   )
@@ -3469,6 +3485,21 @@ const onClickEnd = async (item) => {
   ) {
     receive_qty_alarm.value =
       "完成數量不可為空白或0!"
+  */
+  // 20261126版, modify
+  const completedQty = Number(item.receive_qty || 0)
+  const scrapQty = Number(item.abnormal_qty || 0)
+
+  if (
+    !Number.isInteger(completedQty) ||
+    !Number.isInteger(scrapQty) ||
+    completedQty < 0 ||
+    scrapQty < 0 ||
+    (completedQty === 0 && scrapQty === 0)
+  ) {
+    receive_qty_alarm.value =
+      "完成數量與廢品數量須為非負整數，且至少一項大於 0!"
+  //
 
     item.tooltipVisible = true
 
@@ -3541,6 +3572,20 @@ const onClickEnd = async (item) => {
   const abnormalQty = Number(
     item.abnormal_qty || 0
   )
+
+  // 20261126版, add
+  const originalTarget = Number(item.original_must_receive_end_qty ?? 0)
+
+  const batchCapacity = originalTarget > 0
+    ? Math.max(originalTarget - alreadyCompletedQty, 0)
+    : getOriginalMustReceiveEndQty(item)
+
+  const isScrapOnlyEnd =
+    completedQty === 0 &&
+    Number.isInteger(abnormalQty) &&
+    abnormalQty > 0 &&
+    abnormalQty === batchCapacity
+  //
 
   // 本次最多可完成數量
   //const remainingQty = Math.max(
@@ -3643,6 +3688,19 @@ const onClickEnd = async (item) => {
   )
 
   try {
+    // 20261126版, add
+    if (isScrapOnlyEnd) {
+      if (processId <= 0) {
+        throw new Error("找不到原加工紀錄，請重新整理後再試")
+      }
+
+      const scrapSaved = await commitAbnormalQtyPreview(item)
+      if (scrapSaved !== true) {
+        throw new Error("廢品數量未儲存，無法結束加工紀錄")
+      }
+    }
+    //
+
     // ======================================================
     // 1. 凍結目前畫面計時
     // ======================================================
@@ -3661,8 +3719,21 @@ const onClickEnd = async (item) => {
     // ======================================================
     // 2. 確保 Process 存在，並關閉目前員工的 Process
     // ======================================================
-    timerController =
-      await ensureStarted(item)
+    //timerController =
+    //  await ensureStarted(item)
+    //
+    // 20261126版, modify
+    timerController = isScrapOnlyEnd
+      ? await ensureRestored(item, true)
+      : await ensureStarted(item)
+
+    if (
+      isScrapOnlyEnd &&
+      Number(timerController?.processId?.value ?? 0) !== processId
+    ) {
+      throw new Error("無法取得原加工紀錄，請重新整理後再試")
+    }
+    //
 
     processId = Number(
       timerController?.processId?.value ||
@@ -3670,9 +3741,13 @@ const onClickEnd = async (item) => {
       0
     )
 
-    await timerController.closeProcess({
+    //await timerController.closeProcess({
+    // 20261126版, modify
+    const closeResult = await timerController.closeProcess({
       receive_qty:
         completedQty,
+
+      scrap_only_end: isScrapOnlyEnd, // 20261126版, add
 
       alarm_enable:
         item.alarm_enable,
@@ -3690,7 +3765,20 @@ const onClickEnd = async (item) => {
         elapsedMs,
     })
 
+    //timerController.dispose?.()
+    // 20261126版, modify
+    if (closeResult?.success !== true) {
+      throw new Error(closeResult?.message || "加工紀錄關閉失敗")
+    }
+
     timerController.dispose?.()
+
+    if (isScrapOnlyEnd) {
+      await reloadEndRowsAndRestoreTimers()
+      showSnackbar("全數報廢，本筆加工紀錄已結束", "green")
+      return
+    }
+    //
 
     // ======================================================
     // 3. 更新完成數量

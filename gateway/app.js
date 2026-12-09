@@ -8,6 +8,7 @@ const http = require('http').createServer(app);
 const io = require('socket.io')(http);
 const os = require('os');
 
+const { execFile } = require('child_process');  // 20260923
 
 app.use(express.json());    // 解析 JSON POST 資料
 
@@ -34,6 +35,18 @@ let csharpReady = false;    // 用來標記是否成功連線kuka伺服器
 let on_line = false;        // false: off line 模擬模式, true: on line 上線模式
 let on_line_move_mode = true;
 let lastErrorMessage = '';
+
+// 20260923
+// ============================================================
+// AI Agent
+// ============================================================
+
+const AGENT_PYTHON = process.env.AGENT_PYTHON ||
+  'C:\\vue\\agent_test\\venv\\Scripts\\python.exe';
+
+const AGENT_CLI = process.env.AGENT_CLI ||
+  'C:\\vue\\agent_test\\agent_cli.py';
+//
 
 // HTTP API 和 WebSocket 共用同一個 Port 6500, 伺服器同時處理 HTTP 請求和 WebSocket 連線(協定不同)
 const PORT = Number(process.env.PORT) || 6500;
@@ -229,6 +242,96 @@ io.on('connection', (socket) => {
       message: 'kuka端伺服器尚未準備好，請稍後再試。'
     });
   }
+
+  // 20260923
+  // ============================================================
+  // AI Agent
+  // Vue -> Node -> Python Agent -> MCP
+  // ============================================================
+
+  socket.on('agent-question', (payload = {}) => {
+
+    const question = String(payload.question || '').trim();
+
+    console.log(`[AI] agent-question: ${question}`);
+
+    if (!question) {
+      socket.emit('agent-error', {
+        success: false,
+        error: '問題內容不可為空'
+      });
+      return;
+    }
+
+    execFile(
+      AGENT_PYTHON,
+      [
+        AGENT_CLI,
+        question
+      ],
+      {
+        windowsHide: true,
+        maxBuffer: 1024 * 1024,
+        // 強制 Python stdin/stdout/stderr 使用 UTF-8
+        env: {
+          ...process.env,
+          PYTHONIOENCODING: 'utf-8',
+          PYTHONUTF8: '1'
+        }
+      },
+      (error, stdout, stderr) => {
+
+        // runner.py 的 debug 訊息目前在 stderr
+        if (stderr) {
+          console.log('[AI DEBUG]\n' + stderr.trim());
+        }
+
+        if (error) {
+          console.error('[AI ERROR]', error.message);
+
+          socket.emit('agent-error', {
+            success: false,
+            error: 'AI Agent 執行失敗'
+          });
+
+          return;
+        }
+
+        try {
+          const result = JSON.parse(stdout.trim());
+
+          if (!result.success) {
+            socket.emit('agent-error', {
+              success: false,
+              error:
+                result.error ||
+                'AI Agent 查詢失敗'
+            });
+
+            return;
+          }
+
+          // 只回覆提出問題的瀏覽器
+          socket.emit('agent-answer', {
+            success: true,
+            answer: result.answer
+          });
+
+        } catch (parseError) {
+
+          console.error('[AI JSON ERROR]', parseError.message);
+
+          console.error('[AI RAW STDOUT]', stdout);
+
+          socket.emit('agent-error', {
+            success: false,
+            error: 'AI Agent 回傳格式錯誤'
+          });
+        }
+      }
+    );
+  });
+  //
 
   socket.on('error', (err) => {
     console.error('WebSocket 發生錯誤:', err.message);
@@ -684,6 +787,11 @@ io.on('connection', (socket) => {
         'assemble-scheduling-dialog-lock',
         'assemble-scheduling-dialog-unlock',
         'get-assemble-scheduling-dialog-locks',
+
+        // AI Agent
+        'agent-question',
+        'agent-answer',
+        'agent-error',
 
         'process-started',
         'process-paused',

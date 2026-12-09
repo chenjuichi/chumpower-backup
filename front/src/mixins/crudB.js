@@ -3,7 +3,14 @@ import { ref } from 'vue';
 
 // 所有需要 blob 處理的 API 路徑（可擴充）
 //const blobPaths = ['/downloadXlsxFile', '/saveFile', '/stampFile', '/downloadFile'];
-const blobPaths = ['/downloadXlsxFile', '/downloadFile', '/downloadBatFile'];
+// 20261015版, modify
+//const blobPaths = ['/downloadXlsxFile', '/downloadFile', '/downloadBatFile'];
+const blobPaths = [
+  '/downloadXlsxFile',
+  '/downloadFile',
+  '/downloadBatFile',
+  '/downloadRiskExcel'
+];
 
 // 定義 apiOperation，用來處理不同的 API 操作
 export const apiOperationB = (operation, path) => {
@@ -41,7 +48,9 @@ export const apiOperationB = (operation, path) => {
 const handleResponse = (res, path) => {
   if (path === '/downloadFile' ||
       path === '/downloadXlsxFile'||
-      path === '/downloadBatFile') {
+      path === '/downloadBatFile' ||
+      path === '/downloadRiskExcel'
+    ) {
     if (res.data instanceof Blob) {
       console.log("Blob received from", path);
       return res; // 返回完整回應

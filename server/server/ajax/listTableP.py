@@ -17,8 +17,9 @@ from database.p_tables import P_Material, P_Assemble,  P_Process, P_Product, P_P
 #from collections import defaultdict
 
 from sqlalchemy import func, or_, and_, cast, Integer
+from sqlalchemy import distinct, case, select, text
+
 from sqlalchemy.orm import selectinload, load_only
-from sqlalchemy import distinct, case, select
 
 import logging
 logger = logging.getLogger(__name__)
@@ -29,464 +30,64 @@ listTableP = Blueprint('listTableP', __name__)
 # ------------------------------------------------------------------
 
 
-"""
-# 20260805版
-@listTableP.route("/listMaterialsAndAssemblesP", methods=['GET'])
-def list_materials_and_assembles_p():
-    print("listMaterialsAndAssemblesP....")
+def safe_process_seq(value):
+    '''
+    將數字型 seq_num 轉成 int。
 
-    _results = []
-    _assemble_active_users = []
+    允許：
+        10, "10", " 10 " → 10
 
-    def safe_str(v, default=''):
-        try:
-            return '' if v is None else str(v)
-        except Exception:
-            return default
+    不允許：
+        "B100", "", None → None
 
-    def norm_code(v):
-        return (v or '').strip()
+    不將 B100 強制轉成 100，
+    避免錯誤判斷加工順序。
+    '''
+    if value is None:
+        return None
 
-    s = Session()
+    value = str(value).strip()
 
-    try:
-        _objects = (
-            s.query(P_Material)
-            .filter(P_Material.move_by_process_type == 4)
-            .filter(P_Material.isShow.is_(True))
-            .filter(P_Material.isTakeOk.is_(True))
-            .filter(P_Material.show1_ok == 2)
-            # 3 = 已送到加工等待開始
-            # 4 = 加工中 / 暫停中
-            .filter(P_Material.show2_ok.in_(['3', '4']))
-            .options(
-                selectinload(P_Material._assemble).load_only(
-                    P_Assemble.id,
-                    P_Assemble.material_id,
-                    P_Assemble.must_receive_qty,
-                    P_Assemble.must_receive_end_qty,
-                    P_Assemble.total_ask_qty,
-                    P_Assemble.work_num,
-                    P_Assemble.process_step_code,
-                    P_Assemble.isSimultaneously,
-                    P_Assemble.seq_num,
-                    P_Assemble.currentStartTime,
+    if not value or not value.isdecimal():
+        return None
 
-                    #
-                    P_Assemble.input_end_disable,
-                    P_Assemble.input_abnormal_disable,
-                    P_Assemble.isAssembleStationShow,
-                    #
+    return int(value)
 
-                    P_Assemble.input_disable,
-                    P_Assemble.Incoming1_Abnormal,
-                    P_Assemble.is_copied_from_id,
-                    P_Assemble.create_at,
-                    P_Assemble.isShowBomGif,
-                    P_Assemble.isStockIn,
-                    P_Assemble.isWarehouseStationShow,
-                    P_Assemble.show2_ok,
-                ),
-                # 20260730版
-                selectinload(P_Material._process).load_only(
-                    P_Process.id,
-                    P_Process.material_id,
-                    P_Process.assemble_id,
-                    P_Process.process_type,
 
-                    # 必須載入，後面會用來判斷是否真正開始
-                    P_Process.has_started,
+# 20261030版
+# 修正 seq_num 出現 B100 等非數字資料，
+# 導致 /listMaterialsP 整批查詢失敗。
+def previous_process_handoff_done(session, material):
 
-                    P_Process.begin_time,
-                    P_Process.end_time,
-                    P_Process.process_work_time_qty,
-                    P_Process.user_id,
-                    P_Process.is_pause,
-                    P_Process.elapsedActive_time,
-                    P_Process.str_elapsedActive_time,
-                ),
-                #
-            )
-            .all()
-        )
+    def safe_seq(value):
+        """
+        安全轉換加工工序順序。
 
-        if not _objects:
-            return jsonify({
-                'status': False,
-                'materials_and_assembles': [],
-                'assemble_active_users': [],
-            })
+        10      -> 10
+        "10"    -> 10
+        " 10 "  -> 10
+        "B100"  -> None
+        None    -> None
 
-        part_info_map = {}
-        part_rows = (s.query(
-                P_Part.part_code,
-                P_Part.part_comment,
-                P_Part.process_step_code
-            ).all()
-        )
+        非數字不參與數字工序排序。
+        """
+        if value is None:
+            return None
 
-        for part_code, part_comment, process_step_code in part_rows:
-            code = norm_code(part_code)
-            if not code:
-                continue
+        value = str(value).strip()
 
-            part_info_map[code] = {
-                'comment': (part_comment or '').strip(),
-                'process_step_code': int(process_step_code or 0),
-            }
+        if not value.isdecimal():
+            return None
 
-        index = 0
+        return int(value)
 
-        for material_record in _objects:
-            assemble_records = list(material_record._assemble or [])
-            process_records = list(material_record._process or [])
-
-            #total_records = sum(
-            #    1 for p in process_records
-            #    if p.material_id == material_record.id and int(p.assemble_id or 0) != 0
-            #)
-
-            keep_assemble_id = None
-            keep_seq = None
-
-            for a in assemble_records:
-                step = int(a.process_step_code or 0)
-                if step == 0:
-                    continue
-
-                if bool(a.isWarehouseStationShow):
-                    continue
-
-                seq = int(a.seq_num or 0)
-                if keep_assemble_id is None or seq < keep_seq:
-                    keep_assemble_id = int(a.id)
-                    keep_seq = seq
-            # end for loop
-
-            proc_stat_map = {}
-
-            # 20260730版
-            for p in process_records:
-                material_id = int(p.material_id or 0)
-                assemble_id = int(p.assemble_id or 0)
-                process_type = int(p.process_type or 0)
-
-                if (
-                    material_id <= 0
-                    or assemble_id <= 0
-                    or process_type <= 0
-                ):
-                    continue
-
-                # 必須真正開始過
-                if not bool(p.has_started):
-                    continue
-
-                # begin_time 必須有值
-                if (
-                    p.begin_time is None
-                    or not str(
-                        p.begin_time
-                    ).strip()
-                ):
-                    continue
-
-                # end_time 有內容表示已結束
-                if (
-                    p.end_time is not None
-                    and str(
-                        p.end_time
-                    ).strip() != ''
-                ):
-                    continue
-
-                key = (
-                    material_id,
-                    assemble_id,
-                    process_type,
-                )
-
-                if key not in proc_stat_map:
-                    proc_stat_map[key] = {
-                        'count': 0,
-                        'active_user_ids': set(),
-                        'last_proc_id': 0,
-                        'last_user_id': '',
-                        'is_pause': True,
-                        'elapsedActive_time': 0,
-                        'str_elapsedActive_time':
-                            '00:00:00',
-                    }
-
-                stat = proc_stat_map[key]
-
-                stat['count'] += 1
-
-                if p.user_id:
-                    stat[
-                        'active_user_ids'
-                    ].add(
-                        str(p.user_id).strip()
-                    )
-
-                process_id = int(
-                    p.id or 0
-                )
-
-                if (
-                    process_id >=
-                    stat['last_proc_id']
-                ):
-                    stat['last_proc_id'] = process_id
-
-                    stat['last_user_id'] = (
-                        p.user_id or ''
-                    )
-
-                    stat['is_pause'] = bool(
-                        p.is_pause
-                    )
-
-                    stat[
-                        'elapsedActive_time'
-                    ] = int(
-                        p.elapsedActive_time or 0
-                    )
-
-                    stat[
-                        'str_elapsedActive_time'
-                    ] = (
-                        p.str_elapsedActive_time
-                        or '00:00:00'
-                    )
-            # end for loop
-
-            cleaned_comment = safe_str(material_record.material_comment).strip()
-
-            for assemble_record in assemble_records:
-                # 已送倉庫的不顯示
-                if bool(assemble_record.isWarehouseStationShow):
-                    continue
-
-                must_receive_qty = int(getattr(assemble_record, 'must_receive_qty', 0) or 0)
-                if must_receive_qty <= 0:
-                    continue
-
-                step = int(assemble_record.process_step_code or 0)
-                if step == 0:
-                    continue
-
-                is_simul = bool(assemble_record.isSimultaneously)
-                if not is_simul and keep_assemble_id is not None:
-                    if int(assemble_record.id) != int(keep_assemble_id):
-                        continue
-
-                work_num_clean = norm_code(assemble_record.work_num)
-                part_info = part_info_map.get(work_num_clean, {
-                    'comment': '',
-                    'process_step_code': 0,
-                })
-
-                show_comment = part_info.get('comment', '')
-                show_code = int(part_info.get('process_step_code', 0) or 0)
-
-                # 20260730版
-                # ============================================================
-                # 加工計時狀態唯一 Key：
-                #
-                # material_id
-                # assemble_id
-                # process_type
-                # ============================================================
-                process_type = int(assemble_record.process_step_code or 0)
-
-                stat_key = (
-                    int(material_record.id or 0),
-                    int(assemble_record.id or 0),
-                    process_type,
-                )
-
-                process_stat = proc_stat_map.get(stat_key, {
-                    'count': 0,
-                    'active_user_ids': set(),
-                    'last_proc_id': 0,
-                    'last_user_id': '',
-                    'is_pause': True,
-                    'elapsedActive_time': 0,
-                    'str_elapsedActive_time': '00:00:00',
-                })
-
-                # 所有正在這筆工序執行的人員
-                active_user_ids = sorted(
-                    str(user_id).strip()
-                    for user_id in process_stat.get('active_user_ids', set())
-                    if str(user_id or '').strip()
-                )
-
-                active_user_count = len(active_user_ids)
-
-                # 只要有真正開始且尚未結束的 P_Process，
-                # 就代表這列有人執行
-                show_timer = (active_user_count > 0)
-
-                show_name = (
-                    str(process_stat.get('last_user_id', '') or '').strip()
-                    if show_timer else ''
-                )
-
-                index += 1
-                #
-
-                _object = {
-                    'index': index,
-                    'row_key': f"{material_record.id}_{assemble_record.id}_{step}",
-                    'is_running_row': bool(show_timer),
-
-                    'id': material_record.id,
-                    'order_num': material_record.order_num,
-                    'assemble_work': show_comment,
-                    'material_num': material_record.material_num,
-                    'assemble_id': assemble_record.id,
-                    'req_qty': material_record.material_qty,
-
-                    'delivery_qty': material_record.delivery_qty,
-                    'total_receive_qty': f"({getattr(assemble_record, 'total_ask_qty', 0)})",
-                    'total_receive_qty_num': getattr(assemble_record, 'total_ask_qty', 0),
-
-                    'must_receive_qty': getattr(assemble_record, 'must_receive_qty', 0),
-                    'receive_qty': getattr(assemble_record, 'must_receive_qty', 0),
-                    'must_receive_end_qty': assemble_record.must_receive_end_qty,
-
-                    'delivery_date': material_record.material_delivery_date,
-                    'comment': cleaned_comment,
-                    'isTakeOk': material_record.isTakeOk,
-
-                    'isAssembleStation1TakeOk': material_record.isAssembleStation1TakeOk,
-                    'isAssembleStation2TakeOk': material_record.isAssembleStation2TakeOk,
-                    'isAssembleStation3TakeOk': material_record.isAssembleStation3TakeOk,
-
-                    'currentStartTime': getattr(assemble_record, 'currentStartTime', None),
-                    'tooltipVisible': False,
-                    'input_disable': getattr(assemble_record, 'input_disable', False),
-                    'Incoming1_Abnormal': getattr(assemble_record, 'Incoming1_Abnormal', '') == '',
-                    'is_copied_from_id': getattr(assemble_record, 'is_copied_from_id', None),
-                    'create_at': assemble_record.create_at,
-
-                    'isShowBomGif': assemble_record.isShowBomGif,
-                    'process_step_code': assemble_record.process_step_code,
-
-                    # 這裡只是顯示文字，不拿來判斷是否已入庫
-                    'isStockIn': '' if assemble_record.isStockIn else ' [不入庫]',
-                    'isWarehouseStationShow': bool(assemble_record.isWarehouseStationShow),
-
-                    'assemble_process_num': int(assemble_record.show2_ok or 0),
-
-                    # 20260730 add
-                    'row_key': (
-                        f"{material_record.id}_"
-                        f"{assemble_record.id}_"
-                        f"{process_type}"
-                    ),
-
-                    'id': int(material_record.id),
-
-                    'assemble_id': int(assemble_record.id),
-
-                    'process_step_code': process_type,
-
-                    'is_running_row': bool(show_timer),
-
-                    #
-                    'show_timer': bool(show_timer),
-
-                    'show_name': show_name,
-
-                    'is_pause': bool(process_stat.get('is_pause', True)),
-
-                    'elapsedActive_time':
-                        int(
-                            process_stat.get(
-                                'elapsedActive_time',
-                                0
-                            ) or 0
-                        ),
-
-                    'str_elapsedActive_time':
-                        (
-                            process_stat.get(
-                                'str_elapsedActive_time'
-                            )
-                            or '00:00:00'
-                        ),
-
-                    'active_user_count': active_user_count,
-
-                    'active_user_ids': active_user_ids,
-
-                    'started_user_id': show_name,
-
-                    'active_process_id':
-                        int(
-                            process_stat.get(
-                                'last_proc_id',
-                                0
-                            ) or 0
-                        ),
-
-                    'active_is_pause':
-                        bool(process_stat.get('is_pause', True)),
-                    #
-                }
-
-                _results.append(_object)
-            # en for loop
-        _results.sort(
-            key=lambda x: (
-                0 if x.get('is_running_row') else 1,
-                -(x.get('create_at').timestamp()) if x.get('create_at') else 0,
-                x.get('id') or 0,
-                x.get('assemble_id') or 0,
-            )
-        )
-
-        print("listMaterialsAndAssemblesP, 總數:", len(_results))
-
-        return jsonify({
-            'status': bool(_results),
-            'materials_and_assembles': _results or [],
-            'assemble_active_users': _assemble_active_users or [],
-        })
-
-    except Exception as e:
-        print("listMaterialsAndAssemblesP ERROR:", repr(e))
-        traceback.print_exc()
-        try:
-            current_app.logger.exception("listMaterialsAndAssemblesP failed")
-        except Exception:
-            pass
-
-        return jsonify({
-            'status': False,
-            'materials_and_assembles': [],
-            'assemble_active_users': [],
-        }), 200
-
-    finally:
-        s.close()
-"""
-
-
-# 20260822版
-def previous_process_handoff_done(
-    session,
-    material
-):
-
+    # --------------------------------------------------------
+    # 1. 查詢目前 Material 的加工工序
+    # --------------------------------------------------------
     current_assembles = (
         session.query(P_Assemble)
         .filter(
-            P_Assemble.material_id ==
-            material.id
+            P_Assemble.material_id == material.id
         )
         .all()
     )
@@ -494,22 +95,32 @@ def previous_process_handoff_done(
     if not current_assembles:
         return True
 
-    valid_current_seqs = [
-        int(a.seq_num or 0)
-        for a
-        in current_assembles
-        if int(a.seq_num or 0) > 0
-    ]
+    valid_current_seqs = []
 
+    for a in current_assembles:
+        seq = safe_seq(a.seq_num)
+
+        if seq is None:
+            print(
+                "[HANDOFF][WARN] Invalid current seq_num:",
+                "order_num=", material.order_num,
+                "material_id=", material.id,
+                "assemble_id=", a.id,
+                "seq_num=", repr(a.seq_num)
+            )
+            continue
+
+        if seq > 0:
+            valid_current_seqs.append(seq)
+
+    # 沒有可判斷的數字工序
     if not valid_current_seqs:
         return True
 
-    current_seq = min(
-        valid_current_seqs
-    )
+    current_seq = min(valid_current_seqs)
 
     # --------------------------------------------------------
-    # 找同 order_num 的前一道加工
+    # 2. 找同 order_num 的前一道加工
     # --------------------------------------------------------
     previous_rows = (
         session.query(
@@ -518,83 +129,91 @@ def previous_process_handoff_done(
         )
         .join(
             P_Material,
-            P_Material.id ==
-            P_Assemble.material_id
+            P_Material.id == P_Assemble.material_id
         )
         .filter(
-            P_Material.order_num ==
-            material.order_num
+            P_Material.order_num == material.order_num
         )
         .filter(
-            P_Material.id !=
-            material.id
+            P_Material.id != material.id
         )
         .all()
     )
 
-    previous_rows = [
-        (a, m)
-        for a, m
-        in previous_rows
-        if int(a.seq_num or 0)
-        <
-        current_seq
-    ]
+    # --------------------------------------------------------
+    # 3. 只保留 seq_num 小於目前工序的資料
+    # --------------------------------------------------------
+    valid_previous_rows = []
 
-    # 沒有前一道
-    # → 正常第一階段，直接允許
-    if not previous_rows:
+    for a, m in previous_rows:
+        seq = safe_seq(a.seq_num)
+
+        if seq is None:
+            print(
+                "[HANDOFF][WARN] Invalid previous seq_num:",
+                "order_num=", material.order_num,
+                "material_id=", m.id,
+                "assemble_id=", a.id,
+                "seq_num=", repr(a.seq_num)
+            )
+            continue
+
+        if seq < current_seq:
+            valid_previous_rows.append(
+                (a, m, seq)
+            )
+
+    # --------------------------------------------------------
+    # 4. 沒有前一道
+    #    → 正常第一階段，直接允許
+    # --------------------------------------------------------
+    if not valid_previous_rows:
         return True
 
     # --------------------------------------------------------
-    # 取最接近目前工序的前一道
-    # 50 → 60
+    # 5. 取最接近目前工序的前一道
+    #    例如 50 → 60
     # --------------------------------------------------------
-    previous_row, _ = max(
-        previous_rows,
-        key=lambda pair:
-            int(pair[0].seq_num or 0)
+    previous_row, _, previous_seq = max(
+        valid_previous_rows,
+        key=lambda item: item[2]
     )
 
     # --------------------------------------------------------
-    # 前一道必須：
+    # 6. 前一道必須：
     #
-    # 已完成
+    # process_step_code == 0
+    # 已有完成數量
     # 已從 PEnd 消失
     # 沒進 Warehouse
     # 且本來就是不入庫中間工序
     # --------------------------------------------------------
-    return (
+    handoff_done = (
         int(
-            previous_row.process_step_code
-            or 0
+            previous_row.process_step_code or 0
         ) == 0
 
         and
 
         max(
             int(
-                previous_row.completed_qty
-                or 0
+                previous_row.completed_qty or 0
             ),
             int(
-                previous_row.total_completed_qty
-                or 0
+                previous_row.total_completed_qty or 0
             )
         ) > 0
 
         and
 
         not bool(
-            previous_row
-            .isAssembleStationShow
+            previous_row.isAssembleStationShow
         )
 
         and
 
         not bool(
-            previous_row
-            .isWarehouseStationShow
+            previous_row.isWarehouseStationShow
         )
 
         and
@@ -603,6 +222,8 @@ def previous_process_handoff_done(
             previous_row.isStockIn
         )
     )
+
+    return handoff_done
 
 
 # 20260826版
@@ -13139,6 +12760,8 @@ def list_informations_p():
 """
 
 
+# 20261204版
+# 20261112版
 # 20260821版
 # 20260819版 clean version
 @listTableP.route(
@@ -13167,6 +12790,45 @@ def list_informations_p():
         + '\033[0m',
         only_unfinished
     )
+
+    # 20261112版, add
+    date_mode = request.args.get("date_mode", "delivery")
+    start_date = (request.args.get("start_date") or "").strip()
+    end_date = (request.args.get("end_date") or "").strip()
+
+    if date_mode not in ("delivery", "work"):
+        return jsonify({
+            "status": False,
+            "message": "不支援的日期模式"
+        }), 400
+
+    try:
+        start_day = (
+            datetime.strptime(start_date, "%Y-%m-%d").date()
+            if start_date else None
+        )
+        end_day = (
+            datetime.strptime(end_date, "%Y-%m-%d").date()
+            if end_date else None
+        )
+    except ValueError:
+        return jsonify({
+            "status": False,
+            "message": "日期格式必須為 YYYY-MM-DD"
+        }), 400
+
+    if start_day and end_day and start_day > end_day:
+        return jsonify({
+            "status": False,
+            "message": "開始日期不可晚於結束日期"
+        }), 400
+
+    if date_mode == "work" and (not start_day or not end_day):
+        return jsonify({
+            "status": False,
+            "message": "請選擇完整工作日期範圍"
+        }), 400
+    #
 
     s = Session()
 
@@ -13517,14 +13179,55 @@ def list_informations_p():
         # 6. 所有 P_Material
         # ========================================================
 
+        #materials = (
+        #    s.query(P_Material)
+        #    .order_by(
+        #        P_Material.order_num.asc(),
+        #        P_Material.id.asc(),
+        #    )
+        #    .all()
+        #)
+        # 20261112版 modify
+        q = s.query(P_Material)
+
+        if date_mode == "work":
+
+            matched_orders = (
+                s.query(P_Material.order_num)
+                .join(
+                    P_Process,
+                    P_Process.material_id == P_Material.id
+                )
+                .filter(
+                    or_(
+                        and_(
+                            func.date(P_Process.begin_time) >= start_day,
+                            func.date(P_Process.begin_time) <= end_day,
+                        ),
+                        and_(
+                            func.date(P_Process.end_time) >= start_day,
+                            func.date(P_Process.end_time) <= end_day,
+                        ),
+                    )
+                )
+                .distinct()
+                .subquery()
+            )
+
+            q = q.filter(
+                P_Material.order_num.in_(
+                    select(matched_orders.c.order_num)
+                )
+            )
+
         materials = (
-            s.query(P_Material)
-            .order_by(
+            q.order_by(
                 P_Material.order_num.asc(),
                 P_Material.id.asc(),
             )
             .all()
         )
+        #
 
         if not materials:
 
@@ -15491,6 +15194,8 @@ def list_informations_p():
             # show3
             # ====================================================
 
+            status5_text = None # 10161204版, add
+
             if (
                 order_status >= 6
                 and
@@ -15587,10 +15292,22 @@ def list_informations_p():
                 total_completed > 0
             ):
 
-                show3_text = (
-                    f"已完成 {total_completed}"
-                    f" / 等待送出"
+                #show3_text = (
+                #    f"已完成 {total_completed}"
+                #    f" / 等待送出"
+                #)
+                # 20261204版, modify
+                status5_text = (
+                    "不入庫"
+                    if (
+                        not any(item.get("has_waiting_send") for item in status_source)
+                        and all(is_completed_intermediate(item) for item in status_source)
+                    )
+                    else "等待送出"
                 )
+
+                show3_text = f"已完成 {total_completed} / {status5_text}"
+                #
 
 
             # ----------------------------------------------------
@@ -15844,10 +15561,13 @@ def list_informations_p():
                         order_status
                     ),
 
-                "show2_ok":
-                    status_text(
-                        order_status
-                    ),
+                #"show2_ok":
+                #    status_text(
+                #        order_status
+                #    ),
+                # 20261204版, modify
+                "show2_ok": status5_text or status_text(order_status),
+                #
 
                 "show3_ok":
                     show3_text,
@@ -16293,46 +16013,27 @@ def list_materials_p():
             .all()
         )
 
-        '''
-        print("len:", len(rows))
+        # 20261030版 debug
+        print("========== DEBUG 221100004537 ==========")
+
+        print("DB:", s.execute(text("SELECT DATABASE()")).scalar())
+
+        print("Query rows:", len(rows))
 
         for row in rows:
-            cleaned_comment = (row.material_comment or '').strip()
+            if row.order_num == "221100004537":
+                print(
+                    "FOUND:",
+                    row.id,
+                    row.order_num,
+                    "isShow=", row.isShow,
+                    "handoff=",
+                    previous_process_handoff_done(s, row)
+                )
 
-            _object = {
-                'id': row.id,
-                'order_num': row.order_num,                         # 訂單編號
-                'material_num': row.material_num,                   # 物料編號
-                'req_qty': row.material_qty,                        # 需求數量(訂單數量)
-                'delivery_qty': row.delivery_qty,                   # 備料數量
-                'total_delivery_qty': row.total_delivery_qty,       # 應備數量
-                'input_disable': row.input_disable,
-                'date': row.material_date,                          # 建立日期
-                'delivery_date': row.material_delivery_date,        # 交期
-                'shortage_note': row.shortage_note,                 # 缺料註記
-                'comment': cleaned_comment,                         # 說明
+        print("========================================")
+        #
 
-                'isOpen': row.isOpen,
-                'isOpenEmpId': row.isOpenEmpId,
-                'hasStarted': row.hasStarted,
-                'startStatus': row.startStatus,
-
-                'isBom': row.isBom,
-
-                'isTakeOk': row.isTakeOk,
-                'isBatchFeeding': row.isBatchFeeding,
-                'isShow': row.isShow,
-                'whichStation': row.whichStation,
-                'show1_ok': row.show1_ok,
-                'show2_ok': row.show2_ok,
-                'show3_ok': row.show3_ok,
-                'Incoming0_Abnormal': (row.Incoming0_Abnormal == ''),
-                'Incoming0_Abnormal_message': row.Incoming0_Abnormal,
-                'is_copied': bool(row.is_copied_from_id and row.is_copied_from_id > 0),
-            }
-
-            _results.append(_object)
-        '''
         # 20260822版
         print("len:", len(rows))
 

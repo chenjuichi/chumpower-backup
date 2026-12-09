@@ -701,8 +701,11 @@
               @update:modelValue="(value) => onAbnormalQtyUpdate(item, value)"
               @update:focused="(focused) => checkAbnormalField(focused, item)"
 
-              :disabled="item.input_abnormal_disable || item.alarm_enable === false"
+              :disabled="isAbnormalReportLocked(item)"
             />
+            <!-- 20261119版, modify-->
+            <!--:disabled="item.input_abnormal_disable || item.alarm_enable === false"-->
+
             <span
               v-show="item.abnormal_tooltipVisible"
               style="position: absolute; left: 60px; top: 0; z-index: 2; background-color: white; padding: 0; min-width: 120px; white-space: nowrap; color:red; text-align: left; font-weight: 700;"
@@ -762,7 +765,7 @@
               density="comfortable"
               variant="tonal"
               :prepend-icon = "getIcon(isPausedOf(item))"
-              :disabled="isEndInputLocked(item)"
+              :disabled="isEndTimerLocked(item)"
               :style="{ background: isPausedOf(item) ? '#4CAF50' : '#FFEB3B', color: isPausedOf(item) ? '#fff' : '#000' }"
 
               @click="onPauseToggle(item)"
@@ -804,8 +807,10 @@
               @click="onClickAbnormal(item)"
               style="padding: 0 5px !important;"
               :style="getBtnStyle(item)"
-              :disabled="item.input_abnormal_disable || item.alarm_enable === false"
+              :disabled="isAbnormalReportLocked(item)"
             >
+            <!-- 20261119版, modify-->
+            <!--:disabled="item.input_abnormal_disable || item.alarm_enable === false"-->
               異 常
               <v-icon start :style="getBtnStyle(item)">mdi-alert-circle-outline</v-icon>
             </v-btn>
@@ -2386,6 +2391,8 @@ onMounted(async () => {
       console.log('AGV 等待 End   Time:', formattedEndTime);
       console.log('AGV 等待 Period    :', agv1PeriodTime);
 
+      // 20261119版, remove block
+      /*
       // 取乾淨且去重的 index 陣列
       const selectedIdx = Array.isArray(selectedItems.value)
         ? [...new Set(selectedItems.value)]
@@ -2404,6 +2411,23 @@ onMounted(async () => {
       const normalizedSelectedIdx = selectedIdx
       .map(normalizeRowIndex)
       .filter(Boolean)
+      */
+      //
+      // 20261119版, BUG-02-FIX2
+      // 使用叫車當時保存的固定資料，
+      // 不再依賴目前畫面的勾選狀態。
+      const pendingEntries =
+        Array.isArray(agvPendingEntries.value)
+          ? [...agvPendingEntries.value]
+          : []
+
+      if (pendingEntries.length === 0) {
+        console.warn(
+          '[station2_agv_ready] 無本次叫車資料，略過事件'
+        )
+        return
+      }
+      //
 
       /*
       // 只取第一筆建立 AGV 等待流程，避免同 material 多筆 B110 造成重複 29
@@ -2448,6 +2472,8 @@ onMounted(async () => {
       // 所以必須先依 material_id 去重。
       // ============================================================
 
+      // 20261119版, remove block
+      /*
       const selectedRows =
         materials_and_assembles_by_user.value
           .filter(row =>
@@ -2494,7 +2520,50 @@ onMounted(async () => {
       const selectedMaterials = [
         ...materialMap.values()
       ]
+      */
+      //
+      // 20261119版, BUG-02-FIX2
+      // 僅使用本次叫車的有效資料。
+      const selectedRows = pendingEntries.filter(
+        row =>
+          Number(row.id || 0) > 0 &&
+          Number(row.assemble_id || 0) > 0
+      )
 
+      if (selectedRows.length === 0) {
+        console.warn(
+          '[station2_agv_ready] 找不到有效搬運資料'
+        )
+        return
+      }
+
+      // ============================================================
+      // 每個 material 選擇最小 assemble_id 作為代表。
+      // 同次搬運即使包含多筆 B110，
+      // 仍然只建立一筆 type=29。
+      // ============================================================
+
+      const materialMap = new Map()
+
+      for (const row of selectedRows) {
+
+        const materialId = Number(row.id)
+        const assembleId = Number(row.assemble_id)
+
+        const existedRow = materialMap.get(materialId)
+
+        if (
+          !existedRow ||
+          assembleId < Number(existedRow.assemble_id)
+        ) {
+          materialMap.set(materialId, row)
+        }
+      }
+
+      const selectedMaterials = [
+        ...materialMap.values()
+      ]
+      //
 
       console.log(
         '[station2_agv_ready] 建立 type=29:',
@@ -2541,8 +2610,16 @@ onMounted(async () => {
                 Number(rec.id),
 
               // material 層級，不需要 assemble_id
+
+              // 20261119版, modify
+              //assemble_id:
+              //  0,
+              //
+              // 2026119版, BUG-02-FIX2
+              // 本次搬運的代表 assemble_id
               assemble_id:
-                0,
+                Number(rec.assemble_id),
+              //
 
               process_type:
                 29,
@@ -2986,9 +3063,18 @@ function shouldRestoreEndTimer(row) {
     row.show3_ok || 0
   )
 
+  /*
   const whichStation = Number(
     row.whichStation || 0
   )
+  */
+  //
+  // 20261119版 UI-TIMER-LOCK-01
+  // 優先使用該批次 Assemble 的工作站狀態
+  const whichStation = Number(
+    row.assemble_whichStation ?? row.whichStation ?? 0
+  )
+  //
 
   // End 計時器只能認目前登入員工
   // 自己的 Process。
@@ -3024,19 +3110,19 @@ function shouldRestoreEndTimer(row) {
     row.isWarehouseStationShow === 1 ||
     row.isWarehouseStationShow === '1'
 
-  const rowFinished =
-    stepCode === 0 ||
-    row.input_end_disable === true ||
-    row.input_end_disable === 1 ||
-    row.input_end_disable === '1'
+  // 計時還原與完成數量輸入分開判斷。
+  // input_end_disable 僅鎖定報工，不應抹除本人尚未結束的 Process。
+  const rowFinished = stepCode === 0
 
   // 已入庫
   if (materialFinished) {
     return false
   }
 
-  // 已到 Warehouse
-  if (alreadyWarehouse) {
+  // F2: whichStation 是站別/物流顯示旗標，不能單獨否決
+  // 已存在的本人檢驗 Process 還原。仍保留完成、待送出、
+  // input_end_disable 等原有防線；實際切換須由後端再次驗證。
+  if (alreadyWarehouse && !(stepCode === 2 && myHasActiveProcess && myProcessId > 0)) {
     return false
   }
 
@@ -3149,10 +3235,9 @@ async function ensureRestored(row, force = false) {
 
     // 防止舊 timer 繼續顯示
     try {
-      if (t.timerRef?.value) {
-        clearInterval(t.timerRef.value)
-        t.timerRef.value = null
-      }
+      // timerRef 指向 Vue TimerDisplay 元件，不是 setInterval handle。
+      // 只停止元件的顯示計時；不清除 ref，避免後續重新掛載失敗。
+      t.timerRef?.value?.pause?.()
     } catch (error) {
       console.warn(
         '[End][ensureRestored] clear timer failed',
@@ -3219,18 +3304,14 @@ async function ensureRestored(row, force = false) {
 
     const expectedProcessId = Number(row.my_process_id || 0)
 
-    if (
-      restoredProcessId > 0 &&
-      expectedProcessId > 0 &&
-      restoredProcessId !== expectedProcessId
-    ) {
-      console.warn('[End][ensureRestored] restored process mismatch', {
-          expectedProcessId,
-          restoredProcessId,
-          material_id: row.id,
-          assemble_id: row.assemble_id,
-          user_id: uid,
+    if (!restoredProcessId || restoredProcessId !== expectedProcessId) {
+      t.__restoredOnce = false
+      t.dispose?.()
+      console.warn('[End][ensureRestored] missing/mismatched restored process', {
+        expectedProcessId, restoredProcessId,
+        material_id: row.id, assemble_id: row.assemble_id, user_id: uid,
       })
+      return null
     }
 
   } catch (error) {
@@ -3373,12 +3454,8 @@ const ensureStarted = async (row) => {
 
   if (!t.processId.value) {
     const pType = processTypeOf(row)
-    await t.startProcess(row.id, pType, currentUser.value?.empID, row.assemble_id)
-
-    // 後端回傳 is_paused = false 時：一定要讓 isPausedOf(row) 變 false
-    setPausedOf(row, !!t.isPaused.value === true ? true : false)
-
-    // 或直接 setPausedOf(row, false)
+    // F2: 還原失敗不可改用一般 startProcess，避免意外建立新 Process。
+    return null
   }
   return t
 }
@@ -3387,13 +3464,46 @@ const onPauseToggle = async (row) => {
   const k = makeKey(row)
   console.log('[End][paused][before]', k, 'isPaused=', isPausedOf(row))
 
-  const t = await ensureRestored(row)   // 或 ensureStarted(row) 也行
-  if (!t) return
+  // F1：不可讓按鈕外觀可操作、實際卻因 processId 為空而靜默返回。
+  // 暫不自動建立 Process，避免跨使用者／跨 Assemble 產生重複工序。
+  if (isEndTimerLocked(row)) {
+    showSnackbar('此工序目前不可恢復計時，請重新整理確認狀態', 'red accent-2')
+    return
+  }
 
-  // ✅ 核心：一定要走後端 toggle，讓 is_pause 寫進 DB
-  await t.toggleTimer()
+  if (!shouldRestoreEndTimer(row)) {
+    console.warn('[End][F1] no eligible personal active process', {
+      key: k,
+      login_user: getUid(),
+      material_id: row.id,
+      assemble_id: row.assemble_id,
+      my_process_id: row.my_process_id,
+      my_has_active_process: row.my_has_active_process,
+      my_process_user_id: row.my_process_user_id,
+      process_step_code: row.process_step_code,
+    })
+    showSnackbar('未找到此員工在本工序的執行中紀錄；未進行計時切換', 'red accent-2')
+    return
+  }
 
-  console.log('[End][paused][after]', k, 'isPaused=', t.isPaused.value)
+  try {
+    const t = await ensureRestored(row)
+    const actualId = Number(t?.processId?.value || 0)
+    const expectedId = Number(row.my_process_id || 0)
+    if (!actualId || actualId !== expectedId) {
+      console.warn('[End][F1] process id unavailable or mismatch', {
+        key: k, actualId, expectedId,
+      })
+      showSnackbar('計時器尚未正確還原，請重新整理後再試', 'red accent-2')
+      return
+    }
+
+    await t.toggleTimer()
+    console.log('[End][paused][after]', k, 'isPaused=', t.isPaused.value)
+  } catch (error) {
+    console.error('[End][F1] toggle failed', { key: k, error })
+    showSnackbar('計時操作失敗，請查看 Console 或聯絡管理人員', 'red accent-2')
+  }
 }
 
 const initialize = async () => {
@@ -4716,6 +4826,53 @@ const callAGV = async () => {
 // 定義一個延遲函數
 const delay = (ms) => new Promise(resolve => setTimeout(resolve, ms));
 
+// 僅供「暫停／繼續」按鈕使用；不影響完成數量及結束報工。
+// shouldRestoreEndTimer 仍負責已完成、待送出、已入庫及本人 Process 防線。
+const isEndTimerLocked = (item) => {
+  if (!shouldRestoreEndTimer(item)) return true
+  return String(item.my_process_user_id || '') !== getUid()
+}
+
+/*
+//
+const isEndTimerLocked = (item) => {
+  if (!shouldRestoreEndTimer(item)) return true
+  return String(item.my_process_user_id || '') !== getUid()
+}
+*/
+// 20261119版, UI-TIMER-LOCK-01
+// 尚未開始、暫停、未正確還原或已關閉：禁止報工
+const isTimerReportLocked = (item) => {
+  if (!item) return true
+
+  if (isEndTimerLocked(item)) return true
+
+  const t = getT(item)
+
+  const actualId = Number(t?.processId?.value || 0)
+  const expectedId = Number(item.my_process_id || 0)
+
+  return (
+    !t ||
+    actualId <= 0 ||
+    actualId !== expectedId ||
+    t.isClosed?.value === true ||
+    t.isPaused?.value !== false
+  )
+}
+//
+
+// 異常數量及異常報工共用鎖定條件
+const isAbnormalReportLocked = (item) => {
+  return (
+    isTimerReportLocked(item) ||
+    item.input_abnormal_disable ||
+    item.alarm_enable === false
+  )
+}
+//
+
+/*
 const isEndInputLocked = (item) => {
   const stepCode = Number(item.process_step_code || 0)
 
@@ -4733,11 +4890,120 @@ const isEndInputLocked = (item) => {
     )
   )
 }
+*/
+// 20261118版
+//const isEndInputLocked = (item) => {
+//  const flag = v => v === true || v === 1 || v === '1'
+//
+// 20261119版, UI-TIMER-LOCK-01
+const isEndInputLocked = (item) => {
 
+  // 尚未開始或計時暫停時，禁止完成報工
+  if (isTimerReportLocked(item)) return true
+
+  const flag = v => v === true || v === 1 || v === '1'
+//
+
+  const stepCode = Number(item.process_step_code || 0)
+  const show2Ok = Number(item.show2_ok || 0)
+  const show3Ok = Number(item.show3_ok || 0)
+  //const whichStation = Number(item.whichStation || 0)
+  const whichStation = Number(item.assemble_whichStation ?? -1)
+
+  // 已完成、待送出、已入庫：維持鎖定
+  if (
+    stepCode <= 0 ||
+    [9, 10, 12, 13].includes(show2Ok) ||
+    show2Ok > 13 ||
+    show3Ok >= 13 ||
+    whichStation === 3 ||
+    flag(item.isWarehouseStationShow) ||
+    flag(item.waiting_send) ||
+    flag(item.isAllOk)
+  ) {
+    return true
+  }
+
+  // 既有旗標均未鎖定，維持原本可操作行為
+  if (
+    !flag(item.input_end_disable) &&
+    !flag(item.input_disable)
+  ) {
+    return false
+  }
+
+  // 特殊情況：
+  // 正常 B110 尚有剩餘數量，且本人已有執行中的 Process。
+  // 允許完成報工，但不能超過正常批次總量。
+  //const isNormalB110 =
+  //  String(item.work_num || '').trim() === 'B110' ||
+  //  (
+  //    String(item.assemble_work || '').startsWith('B110') &&
+  //    !flag(item.is_abnormal_process)
+  //  )
+  //
+  const isNormalB110 =
+    (
+      String(item.work_num || '').trim() === 'B110' ||
+      String(item.assemble_work || '').startsWith('B110')
+    ) &&
+    !flag(item.is_abnormal_process) &&
+    String(item.reason || '').trim() !== '異常返工'
+  //
+
+  //const remainingQty = Number(item.must_receive_end_qty || 0)
+  //const completedTotal = Number(item.total_completed_qty || 0)
+  //const requiredTotal = Number(item.total_ask_qty || 0)
+  //
+  const remainingQty = Number(item.must_receive_end_qty || 0)
+
+  const completedTotal = Number(
+    item.assemble_total_completed_qty ?? -1
+  )
+
+  const requiredTotal = Number(
+    item.total_ask_qty ?? -1
+  )
+  //
+
+  const hasOwnProcess =
+    flag(item.my_has_active_process) &&
+    Number(item.my_process_id || 0) > 0 &&
+    String(item.my_process_user_id || '') === getUid()
+
+  const canContinueNormalB110 =
+    isNormalB110 &&
+    !flag(item.is_abnormal_process) &&
+    stepCode === 2 &&
+    show2Ok === 7 &&
+    whichStation === 2 &&
+    flag(item.isAssembleStationShow) &&
+    hasOwnProcess &&
+    remainingQty > 0 &&
+    requiredTotal > 0 &&
+    completedTotal + remainingQty <= requiredTotal
+
+  return !canContinueNormalB110
+}
+//
+
+/*
 const updateItem2 = async (item) => {
   console.log("updateItem2(),", item);
 
   if (isEndInputLocked(item)) {
+*/
+// 20261119版
+const updateItem2 = async (item) => {
+  console.log("updateItem2(),", item);
+
+  // 20261119版 UI-TIMER-LOCK-01
+  if (isTimerReportLocked(item)) {
+    return
+  }
+
+  if (isEndInputLocked(item)) {
+//
     item.receive_qty = ''
     item.tooltipVisible = true
     receive_qty_alarm.value = '此工序已完成，不可再輸入完成數量!'
@@ -4762,10 +5028,27 @@ const updateItem2 = async (item) => {
   }
 };
 
+/*
 const onClickEnd = async (item) => {
   console.log("PickReportForAssembleEnd, onClickEnd(), 按結束鍵", item);
 
   if (isEndInputLocked(item)) {
+*/
+// 20261119版
+const onClickEnd = async (item) => {
+  console.log("PickReportForAssembleEnd, onClickEnd(), 按結束鍵", item);
+
+  // 20261119版 UI-TIMER-LOCK-01
+  if (isTimerReportLocked(item)) {
+    showSnackbar(
+      '目前未正常計時，不可進行結束報工!',
+      'red accent-2'
+    )
+    return
+  }
+
+  if (isEndInputLocked(item)) {
+//
     showSnackbar('此工序已完成，不可重複送出!', 'red accent-2')
     return
   }
@@ -4843,6 +5126,7 @@ const onClickEnd = async (item) => {
     return
   }
 
+  /*
   await t.closeProcess({
     receive_qty: q,
     alarm_enable: item.alarm_enable,
@@ -4854,6 +5138,37 @@ const onClickEnd = async (item) => {
   });
 
   t.dispose()  // 再停止一切計時/回寫（避免之後還有 /dialog2UpdateProcessBegin）
+  */
+  // 20261118版
+  // 關閉 Process 前，先確認目前工序仍存在於畫面資料中
+  const preCloseTargetIndex =
+    materials_and_assembles_by_user.value.findIndex(
+      (row) =>
+        Number(row.assemble_id) === Number(item.assemble_id) &&
+        Number(row.id) === Number(item.id)
+    )
+
+  if (preCloseTargetIndex === -1) {
+    showSnackbar(
+      '找不到目前工序資料，請重新整理後再試。',
+      'red accent-2'
+    )
+    return
+  }
+
+  await t.closeProcess({
+    receive_qty: q,
+    alarm_enable: item.alarm_enable,
+    isAssembleFirstAlarm: item.isAssembleFirstAlarm,
+
+    alarm_message: test_alarm_message,
+    assemble_id: item.assemble_id,
+    elapsed_ms: lastMs
+  });
+
+  t.dispose()  // 再停止一切計時/回寫（避免之後還有 /dialog2UpdateProcessBegin）
+  //
+
   //#
 
   // 取得目前table data record 的 index, targetIndex
@@ -5134,11 +5449,37 @@ const reloadEndRowsAndRestoreTimers = async () => {
   }
 }
 
+/*
 // 20260731版
 const onClickAbnormal = async (rawItem) => {
   if (abnormalBusy) return
 
   abnormalBusy = true
+*/
+// 20261119版
+const onClickAbnormal = async (rawItem) => {
+
+  // 20261119版 UI-TIMER-LOCK-01
+  if (isTimerReportLocked(rawItem)) {
+    showSnackbar(
+      '目前未正常計時，不可進行異常報工!',
+      'red accent-2'
+    )
+    return
+  }
+
+  if (isAbnormalReportLocked(rawItem)) {
+    showSnackbar(
+      '此工序目前不可進行異常報工!',
+      'red accent-2'
+    )
+    return
+  }
+
+  if (abnormalBusy) return
+
+  abnormalBusy = true
+//
 
   // 先做快照，避免中途 reactive 變動
   const item = { ...rawItem }
@@ -5279,12 +5620,13 @@ const onClickAbnormal = async (rawItem) => {
 
     console.log("after 注意, 注意, newRemain:", newRemain)
 
+    // 2026118版, remove
     // B. 寫入異常數量 / 鎖住異常欄位 / 更新剩餘
-    await Promise.all([
-      updateAssemble({ assemble_id: current_assemble_id, record_name: 'abnormal_qty', record_data: abnormalQty }),
-      updateAssemble({ assemble_id: current_assemble_id, record_name: 'input_abnormal_disable', record_data: true }),
-      updateAssemble({ assemble_id: current_assemble_id, record_name: 'must_receive_end_qty', record_data: newRemain }),
-    ])
+    //await Promise.all([
+    //  updateAssemble({ assemble_id: current_assemble_id, record_name: 'abnormal_qty', record_data: abnormalQty }),
+    //  updateAssemble({ assemble_id: current_assemble_id, record_name: 'input_abnormal_disable', record_data: true }),
+    //  updateAssemble({ assemble_id: current_assemble_id, record_name: 'must_receive_end_qty', record_data: newRemain }),
+    //])
 
   //***
   // C. 產生異常返工/補料單位的「新組裝」應領取數
@@ -5313,15 +5655,25 @@ const onClickAbnormal = async (rawItem) => {
     })
     */
     //
+    //const res = await copyAssembleForDifference({
+    //  copy_id: current_assemble_id,
+    //  must_receive_qty: abnormalQty,
+    //  pre_must_receive_qty: newRemain,
+    //  copy_mode: 'abnormal_click',
+    //
+    //  // 傳入按異常鍵的員工
+    //  user_id: current_user_id,
+    //})
+    // 20261118版
+    // 異常資料交由 Flask 在同一交易中處理
     const res = await copyAssembleForDifference({
       copy_id: current_assemble_id,
       must_receive_qty: abnormalQty,
-      pre_must_receive_qty: newRemain,
       copy_mode: 'abnormal_click',
-
-      // 傳入按異常鍵的員工
       user_id: current_user_id,
     })
+    //
+
     //
 
     console.log('copyAssembleForDifference res:', res?.status, res?.message)

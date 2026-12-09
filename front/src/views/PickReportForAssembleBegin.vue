@@ -54,13 +54,15 @@
             <div class="scheduling-item-left">
               <v-icon size="18" class="drag-handle me-2">mdi-drag</v-icon>
 
-<!--0714丁副-->
-<v-checkbox
-  v-model="step.checked"
-  hide-details
-  density="compact"
-  class="me-2"
-/>
+              <!--0714丁副-->
+              <v-checkbox
+                v-model="step.checked"
+                :disabled="step.occupied_by_other === true"
+                hide-details
+                density="compact"
+                class="me-2"
+              />
+
               <span :class="{ 'text-red-darken-2': step.checked }">
                 {{ step.name }}
               </span>
@@ -3536,6 +3538,8 @@ const lockExistingSteps = (steps = []) => {
     .map(step => ({
       ...step,
       checked: step?.checked === true,
+      occupied_by_other:
+        step?.occupied_by_other === true,
       locked: false,
       deleted: false,
     }))
@@ -5094,6 +5098,7 @@ const getProcessText = (step, index) => {
   ).trim()
 }
 
+/*
 const selectedAssembleSteps = computed(() => {
   const rows = Array.isArray(assemble_steps.value)
     ? assemble_steps.value
@@ -5147,6 +5152,75 @@ const selectedCheckText = computed(() => {
     })
     .join('、')
 })
+*/
+// 20260921版
+const selectedAssembleSteps = computed(() => {
+
+  const rows = Array.isArray(assemble_steps.value)
+    ? assemble_steps.value
+    : []
+
+  return rows
+    .filter(step =>
+      isProcessChecked(step) &&
+      step?.occupied_by_other !== true
+    )
+    .map((step, index) => ({
+      ...step,
+      displayText: getProcessText(step, index),
+    }))
+})
+
+
+const selectedCheckSteps = computed(() => {
+
+  const rows = Array.isArray(check_steps.value)
+    ? check_steps.value
+    : []
+
+  return rows
+    .filter(step =>
+      isProcessChecked(step) &&
+      step?.occupied_by_other !== true
+    )
+    .map((step, index) => ({
+      ...step,
+      displayText: getProcessText(step, index),
+    }))
+})
+
+
+const selectedAssembleText = computed(() => {
+
+  if (
+    selectedAssembleSteps.value.length === 0
+  ) {
+    return '未選擇'
+  }
+
+  return selectedAssembleSteps.value
+    .map((step, index) => {
+      return `${index + 1}. ${step.displayText}`
+    })
+    .join('、')
+})
+
+
+const selectedCheckText = computed(() => {
+
+  if (
+    selectedCheckSteps.value.length === 0
+  ) {
+    return '未選擇'
+  }
+
+  return selectedCheckSteps.value
+    .map((step, index) => {
+      return `${index + 1}. ${step.displayText}`
+    })
+    .join('、')
+})
+//
 
 const onConfirmSelectedProcesses =
   async () => {

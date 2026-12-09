@@ -24,6 +24,8 @@ export function useProcessTimer(getTimerRef) {
   let _ticker = null;
   let _lastTs = null;
   let _autoUpd = null;
+  let _toggleBusy = false;
+  let _updateBusy = false;
 
   let _frozenElapsedOnPause = null;
 
@@ -50,8 +52,8 @@ export function useProcessTimer(getTimerRef) {
     _stopAutoUpdate();
     _autoUpd = setInterval(() => {
       // 不中斷：只要有 process 且沒暫停，就定期回寫
-      if (processId.value && !isPaused.value) {
-        updateProcess().catch(() => {});
+      if (processId.value && !isPaused.value && !_toggleBusy && !_updateBusy) {
+        updateProcess().catch(err => console.error("[Timer] auto update failed:", err));
       }
     }, 5000); // 每 5 秒回寫一次；可依需要調整
   }
@@ -100,6 +102,7 @@ export function useProcessTimer(getTimerRef) {
 
   // 給 <TimerDisplay @update:time> 綁的：每秒同步毫秒
   function onTick(ms) {
+    if (isPaused.value || _toggleBusy) return;
     elapsedMs.value = Number(ms) || 0;
   }
 
@@ -165,140 +168,145 @@ export function useProcessTimer(getTimerRef) {
     return processId.value;
   }
 
-  // 暫停/恢復切換
+  // 暫停/恢復切換：不使用排隊機制，避免重複操作
   async function toggleTimer() {
-    if (!processId.value) return;
+    if (!processId.value || _toggleBusy || _updateBusy) return;
 
-    console.log("toggleTimer()...")
-    console.log("isPaused:",isPaused.value)
-    if (isPaused.value) {
-      console.log("toggleTimer() status: 開始", isPaused.value)
+    _toggleBusy = true;
+    _stopAutoUpdate();
+    const currentProcessId = processId.value;
+    const wantPause = !isPaused.value;
+    let committed = false;
 
-      _frozenElapsedOnPause = null;     // ← 清掉凍結值，恢復改用 live ms
+    try {
+      const ms = timer()?.getElapsedMs?.() ?? elapsedMs.value;
+      const seconds = Math.max(0, Math.floor(Number(ms) / 1000));
+      const payload = {
+        process_id: currentProcessId,
+        is_paused: wantPause,
+        ...(wantPause ? { elapsed_time: seconds } : {}),
+      };
 
-      // 開始
-      timer()?.resume();
-      isPaused.value = false;
+      // Process 先成功，才改畫面及 Material
+      const res = await dialog2ToggleProcess(payload);
+      const data = res?.data ?? res;
+      if (data?.success !== true) {
+        throw new Error(data?.message || data?.error || "切換計時狀態失敗");
+      }
+      committed = true;
 
-      if (!for_vue3_has_started.value) {
-        for_vue3_has_started.value = true;
+      const paused = !!data.is_paused;
+      const savedSeconds = Number(data.elapsed_time ?? seconds);
+      isPaused.value = paused;
+      elapsedMs.value = savedSeconds * 1000;
+      hasStarted.value = data?.has_started ?? hasStarted.value;
+      pauseTime.value = Number(data?.pause_time ?? pauseTime.value);
+      pauseCount.value = Number(data?.pause_count ?? pauseCount.value);
+      _frozenElapsedOnPause = paused ? savedSeconds : null;
+      timer()?.setState(savedSeconds, paused);
 
+      if (paused) {
+        timer()?.pause?.();
+        _stopLocalTicker();
+      } else {
+        await nudgeResume();
+        _startLocalTicker();
+      }
+      for_vue3_pause_or_start_status.value = !paused;
+
+      // Material 同步失敗不可誤判 Process 切換失敗
+      try {
+        if (!paused && !for_vue3_has_started.value) {
+          await updateMaterial({
+            id: materialId.value,
+            record_name: "hasStarted",
+            record_data: true,
+          });
+          await updateMaterial({
+            id: materialId.value,
+            record_name: "isOpenEmpId",
+            record_data: userId.value,
+          });
+          await updateMaterial({
+            id: materialId.value,
+            record_name: "show2_ok",
+            record_data: 1,
+          });
+          for_vue3_has_started.value = true;
+        }
         await updateMaterial({
           id: materialId.value,
-          record_name: "hasStarted",
-          record_data: true,
+          record_name: "startStatus",
+          record_data: !paused,
         });
-
-        await updateMaterial({
-          id: materialId.value,
-          record_name: "isOpenEmpId",
-          record_data: userId.value,
-        });
-
-        // 記錄當前途程狀態
-        const payload = {
-          id: materialId.value,
-          record_name: 'show2_ok',
-          record_data: 1                //備料中
-        };
-        await updateMaterial(payload);
+        const idx = materials.value.findIndex(r => r.id === materialId.value);
+        if (idx !== -1) {
+          materials.value[idx] = {
+            ...materials.value[idx],
+            ...(!paused ? { hasStarted: true } : {}),
+            startStatus: !paused,
+          };
+        }
+      } catch (materialErr) {
+        console.error("[Timer] Material 同步失敗，請檢查狀態:", materialErr);
       }
-
-      for_vue3_pause_or_start_status.value =true;
-      console.log("toggle pause")
-      await updateMaterial({
-        id: materialId.value,
-        record_name: "startStatus",
-        record_data: true,
-      });
-
-      const idx = materials.value.findIndex(r => r.id === materialId.value);
-      if (idx !== -1) {
-        materials.value[idx] = {
-          ...materials.value[idx],
-          //is_paused: false,
-          //startStatus: true,
-          hasStarted: true,
-        };
+      return data;
+    } catch (err) {
+      console.error("[Timer] toggleTimer failed:", err);
+      // HTTP 超時可能是後端已成功：不可盲目反轉狀態
+      if (!committed) {
+        timer()?.pause?.();
+        _stopLocalTicker();
+        try {
+          await startProcess(
+            materialId.value, processType.value, userId.value, assembleId.value
+          );
+        } catch (restoreErr) {
+          console.error("[Timer] 後端狀態重新讀取失敗:", restoreErr);
+          _stopAutoUpdate();
+          isPaused.value = true;
+        }
       }
-
-      _startLocalTicker();
-      _startAutoUpdate();
-    } else {
-      console.log("toggleTimer() status: 暫停", isPaused.value)
-
-      // 暫停
-      timer()?.pause();
-      isPaused.value = true;
-
-      for_vue3_pause_or_start_status.value =false;
-      console.log("toggle pause")
-      await updateMaterial({
-        id: materialId.value,
-        record_name: "startStatus",
-        record_data: false,
-      });
-
-      const idx = materials.value.findIndex(r => r.id === materialId.value);
-      if (idx !== -1) {
-        materials.value[idx] = {
-          ...materials.value[idx],
-          //is_paused: true,
-          startStatus: false,
-        };
-      }
-
-      _stopLocalTicker();
-      _stopAutoUpdate();
+      throw err;
+    } finally {
+      _toggleBusy = false;
+      if (processId.value && !isPaused.value) _startAutoUpdate();
     }
-
-    await nextTick();
-
-    // 後端同步暫停狀態
-    const res = await dialog2ToggleProcess({
-      process_id: processId.value,
-      is_paused: isPaused.value,
-    });
-    const data = res?.data ?? res;
-
-    const pauseTotal = Number(data?.pause_time ?? 0);
-    console.log("🔸 累計暫停時間:", pauseTotal, "秒");
-
-    pauseTime.value  = Number(data?.pause_time ?? pauseTime.value);
-    pauseCount.value = Number(data?.pause_count ?? pauseCount.value);
   }
 
-  // 週期性/關閉前更新（把目前毫秒回傳）
+  // 週期性/關閉前更新：單一請求保護，不排隊
   async function updateProcess() {
-    if (!processId.value) return;
-
-    const ms = timer()?.getElapsedMs?.() ?? elapsedMs.value;
-
-    const secs = isPaused.value && _frozenElapsedOnPause != null ? _frozenElapsedOnPause : Math.floor(ms / 1000);
-
-    const res = await dialog2UpdateProcess({
-      process_id: processId.value,
-      //elapsed_time: Math.floor(ms / 1000),
-      elapsed_time: secs,
-      is_paused: isPaused.value,
-    });
-    const data = res?.data ?? res;
-
-    // 後端可能回傳校正後的 elapsed_time（秒）
-    if (data?.elapsed_time != null) {
-      elapsedMs.value = Number(data.elapsed_time) * 1000;
+    if (!processId.value || _toggleBusy || _updateBusy) return;
+    _updateBusy = true;
+    const currentProcessId = processId.value;
+    const pausedAtRequest = isPaused.value;
+    try {
+      const ms = timer()?.getElapsedMs?.() ?? elapsedMs.value;
+      const secs = pausedAtRequest && _frozenElapsedOnPause != null
+        ? Number(_frozenElapsedOnPause)
+        : Math.floor(Number(ms) / 1000);
+      const res = await dialog2UpdateProcess({
+        process_id: currentProcessId,
+        elapsed_time: Math.max(0, secs),
+        is_paused: pausedAtRequest,
+      });
+      const data = res?.data ?? res;
+      if (data?.success === false) {
+        throw new Error(data?.message || data?.error || "更新計時失敗");
+      }
+      if (_toggleBusy || currentProcessId !== processId.value ||
+          pausedAtRequest !== isPaused.value) return data;
+      if (data?.elapsed_time != null) {
+        const serverMs = Number(data.elapsed_time) * 1000;
+        if (Number.isFinite(serverMs)) elapsedMs.value = Math.max(elapsedMs.value, serverMs);
+      }
+      if (typeof data?.is_paused === "boolean") isPaused.value = data.is_paused;
+      pauseTime.value = Number(data?.pause_time ?? pauseTime.value);
+      pauseCount.value = Number(data?.pause_count ?? pauseCount.value);
+      return data;
+    } finally {
+      _updateBusy = false;
     }
-
-    // is_paused/pause_time 只是回報，用得到就存下
-    if (typeof data?.is_paused === 'boolean') {
-      isPaused.value = data.is_paused;
-    }
-
-    const pauseTotal = Number(data?.pause_time ?? 0);
-    console.log("🔸 累計暫停時間:", pauseTotal, "秒");
-
-    pauseTime.value  = Number(data?.pause_time ?? pauseTime.value);
-    pauseCount.value = Number(data?.pause_count ?? pauseCount.value);
   }
 
   // ESC/外點關閉時使用 —— 維持「計時中」
@@ -326,33 +334,31 @@ export function useProcessTimer(getTimerRef) {
   }
 
   async function updateKeepPaused() {
-    if (!processId.value) return;
-
-    // 取目前毫秒（沒有 TimerDisplay 也能用 elapsedMs）
+    if (!processId.value || _toggleBusy || _updateBusy) return;
     const ms = timer()?.getElapsedMs?.() ?? elapsedMs.value;
-
-    // 前端狀態維持暫停
-    timer()?.pause?.();
-    isPaused.value = true;
-    _stopLocalTicker();
+    const secs = Math.max(0, Math.floor(Number(ms) / 1000));
+    _toggleBusy = true;
     _stopAutoUpdate();
-
-    // 先用 toggle → 強制讓後端進入「暫停」，並（必要時）設定 pause_started_at
-    await dialog2ToggleProcess({
-       process_id: processId.value,
-       is_paused: true,
-    });
-
-    _frozenElapsedOnPause = Math.floor(ms / 1000); // 凍結這刻的秒數
-    console.log('[ESC] freeze secs =', _frozenElapsedOnPause);
-
-    // 後端也寫成暫停
-    await dialog2UpdateProcess({
-      process_id: processId.value,
-      //elapsed_time: Math.floor(ms / 1000),
-      elapsed_time: _frozenElapsedOnPause,
-      is_paused: true,   // ← 關鍵：維持暫停
-    });
+    try {
+      const res = await dialog2ToggleProcess({
+        process_id: processId.value,
+        is_paused: true,
+        elapsed_time: secs,
+      });
+      const data = res?.data ?? res;
+      if (data?.success !== true) throw new Error(data?.message || "維持暫停失敗");
+      const saved = Number(data?.elapsed_time ?? secs);
+      _frozenElapsedOnPause = saved;
+      elapsedMs.value = saved * 1000;
+      isPaused.value = true;
+      timer()?.setState(saved, true);
+      timer()?.pause?.();
+      _stopLocalTicker();
+      pauseTime.value = Number(data?.pause_time ?? pauseTime.value);
+      return data;
+    } finally {
+      _toggleBusy = false;
+    }
   }
 
   async function forceResume() {

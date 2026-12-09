@@ -30,8 +30,8 @@ try:
     truncate_table("p_process_archive")
     truncate_table("p_material_archive")
 
-    # 若之後有建立封存批次表，也一起清
-    truncate_table("archive_batch")
+    # 若之後有建立封存批次表，也一起清, 20261130 mark
+    #truncate_table("archive_batch")
 
     # 開啟 foreign key
     s.execute(text("SET FOREIGN_KEY_CHECKS = 1"))
